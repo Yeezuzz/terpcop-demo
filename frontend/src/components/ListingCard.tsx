@@ -19,7 +19,7 @@ export default function ListingCard({ summary }: ListingCardProps) {
 
   return (
     <Link to={`/listings/${listing.id}`} className="listing-card">
-      <ListingPhoto listing={listing}>
+      <ListingPhoto listing={listing} decorative>
         {inactive && <StatusPill status={inactive} className="listing-card__badge" />}
       </ListingPhoto>
       <h3 className="listing-card__title">{listing.title}</h3>

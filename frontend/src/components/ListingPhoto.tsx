@@ -20,6 +20,9 @@ interface ListingPhotoProps {
   // Use 'eager' for the main photo on a detail page.
   loading?: 'lazy' | 'eager';
   className?: string;
+  // Set when the item's title is already shown next to the photo (cards),
+  // so screen readers do not hear the title twice.
+  decorative?: boolean;
   // Overlay content, e.g. a StatusPill in the corner.
   children?: ReactNode;
 }
@@ -30,19 +33,21 @@ export default function ListingPhoto({
   listing,
   loading = 'lazy',
   className,
+  decorative = false,
   children,
 }: ListingPhotoProps) {
   const photo = listing.photos[0];
   return (
     <div className={['listing-photo', className].filter(Boolean).join(' ')}>
       {photo ? (
-        <img src={photo} alt={listing.title} loading={loading} decoding="async" />
+        <img src={photo} alt={decorative ? '' : listing.title} loading={loading} decoding="async" />
       ) : (
         <div
           className="listing-photo__placeholder"
           style={{ background: fillFor(listing.id) }}
-          role="img"
-          aria-label={`No photo for ${listing.title}`}
+          role={decorative ? undefined : 'img'}
+          aria-label={decorative ? undefined : `No photo for ${listing.title}`}
+          aria-hidden={decorative || undefined}
         >
           <span aria-hidden="true">{initials(listing.title) || '?'}</span>
         </div>

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { claimListing, reserveListing } from '../../api/client';
 import { formatMoney } from '../../format';
 import { ApiError, type Listing, type UserId } from '../../types';
@@ -26,6 +26,7 @@ export default function ClaimPanel({ listing, userId, pickupId }: ClaimPanelProp
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
   const [submitting, setSubmitting] = useState(false);
   const titleId = useId();
+  const noteRef = useRef<HTMLDivElement>(null);
 
   const isFree = listing.mode === 'free';
   const isSeller = listing.sellerId === userId;
@@ -51,6 +52,15 @@ export default function ClaimPanel({ listing, userId, pickupId }: ClaimPanelProp
       setSubmitting(false);
     }
   }
+
+  // The action button disappears once the claim settles. Move focus to the
+  // next step (the pickup link) or the result note so it is not lost.
+  useEffect(() => {
+    if (outcome.kind !== 'done' && outcome.kind !== 'taken' && outcome.kind !== 'seller') return;
+    const note = noteRef.current;
+    if (!note) return;
+    (note.querySelector<HTMLElement>('a') ?? note).focus();
+  }, [outcome]);
 
   let body;
   let announcement = '';
@@ -140,7 +150,9 @@ export default function ClaimPanel({ listing, userId, pickupId }: ClaimPanelProp
           <Price listing={listing} className="bid-panel-amount-number" />
         </div>
       </div>
-      <div className="bid-panel-note">{body}</div>
+      <div className="bid-panel-note" ref={noteRef} tabIndex={-1}>
+        {body}
+      </div>
       <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
         {announcement}
       </p>

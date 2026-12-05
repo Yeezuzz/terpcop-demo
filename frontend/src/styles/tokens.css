@@ -5,9 +5,11 @@
   --color-surface: #ffffff; /* cards, panels */
   --color-surface-muted: #f3eee6; /* placeholders, subtle fills */
   --color-text: #1a1a1a; /* near-black */
-  --color-text-muted: #5c5852; /* 6.9:1 on --color-bg */
+  --color-text-muted: #5c5852; /* 6.7:1 on --color-bg, 7.1:1 on white */
   --color-border: #e4ded4;
-  --color-border-strong: #c9c1b4;
+  --color-border-strong: #c9c1b4; /* decorative only: 1.8:1 */
+  /* Form control edges: 3.8:1 on white, 3.6:1 on --color-bg (WCAG 1.4.11). */
+  --color-border-input: #8a8277;
 
   /* Maryland red: primary actions only. White text on it is 4.8:1. */
   --color-primary: #e21833;

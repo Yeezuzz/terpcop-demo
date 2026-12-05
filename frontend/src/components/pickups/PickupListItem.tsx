@@ -19,7 +19,7 @@ export default function PickupListItem({ details, role }: PickupListItemProps) {
   return (
     <li>
       <Link to={`/pickups/${pickup.id}`} className="pickup-row">
-        <ListingPhoto listing={listing} className="pickup-row__photo" />
+        <ListingPhoto listing={listing} className="pickup-row__photo" decorative />
         <div className="pickup-row__body">
           <h3 className="pickup-row__title">{listing.title}</h3>
           <p className="pickup-row__mode">{pickupModeLine(details, role)}</p>

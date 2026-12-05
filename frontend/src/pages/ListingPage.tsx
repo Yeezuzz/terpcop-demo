@@ -71,7 +71,7 @@ export default function ListingPage() {
           title="Listing not found"
           description="It may have been removed, or the link is wrong."
         />
-        <Link to="/" className={buttonClassName('primary')}>
+        <Link to="/" className={buttonClassName('secondary')}>
           Back to home
         </Link>
       </div>
