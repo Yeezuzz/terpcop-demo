@@ -7,10 +7,6 @@ interface DetailsFieldsProps {
   values: SellFormValues;
   errors: FieldErrors;
   drops: Drop[];
-  suggestedDropId: string | null;
-  draftSource: 'live' | 'saved' | null;
-  // True when the draft could not read a size from the photo.
-  draftSizeMissing: boolean;
   onChange: (patch: Partial<SellFormValues>) => void;
 }
 
@@ -18,34 +14,22 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-// The editable AI draft: title, description, category, drop, size, condition.
+// Listing details are entered by the seller; the photo is not analyzed.
 export default function DetailsFields({
   values,
   errors,
   drops,
-  suggestedDropId,
-  draftSource,
-  draftSizeMissing,
   onChange,
 }: DetailsFieldsProps) {
-  // Past drops, plus the suggested one even if it is not past.
-  const dropOptions = drops.filter((drop) => drop.status === 'past' || drop.id === suggestedDropId);
-  const isSuggestedDrop = suggestedDropId !== null && values.dropId === suggestedDropId;
+  const dropOptions = drops;
   const sizeNeeded = sizeRequired(values.category);
 
   return (
     <div className="sell-fields">
-      {draftSource === 'saved' ? (
-        <p className="sell-notice sell-notice--warning" role="status">
-          <strong>Saved draft (live AI unavailable)</strong>
-          <span>We filled in a saved draft instead. Check every field.</span>
-        </p>
-      ) : (
-        <p className="sell-notice" role="status">
-          <strong>AI draft from your photo</strong>
-          <span>Check every field and fix anything that is off.</span>
-        </p>
-      )}
+      <p className="sell-notice" role="status">
+        <strong>Add listing details</strong>
+        <span>Enter the item information buyers will use to find it.</span>
+      </p>
 
       <SellField name="title" label="Title" error={errors.title}>
         {(control) => (
@@ -96,9 +80,6 @@ export default function DetailsFields({
           name="size"
           label="Size"
           error={errors.size}
-          hint={
-            draftSizeMissing && values.size === '' ? 'Tag unreadable. Pick a size.' : undefined
-          }
         >
           {(control) => (
             <select
@@ -140,7 +121,6 @@ export default function DetailsFields({
         name="dropId"
         label="Matched drop"
         error={errors.dropId}
-        labelAside={isSuggestedDrop ? <span className="sell-tag">Suggested match</span> : null}
         hint="The campus event this item came from. Buyers browse by drop."
       >
         {(control) => (
@@ -153,7 +133,7 @@ export default function DetailsFields({
             <option value="">Not from a drop</option>
             {dropOptions.map((drop) => (
               <option key={drop.id} value={drop.id}>
-                {drop.id === suggestedDropId ? `${drop.name} (Suggested match)` : drop.name}
+                {drop.name}
               </option>
             ))}
           </select>

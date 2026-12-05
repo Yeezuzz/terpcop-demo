@@ -73,6 +73,53 @@
   background: var(--color-surface-muted);
 }
 
+.account-control {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-target);
+}
+
+.account-control__name {
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--font-weight-medium);
+}
+
+.account-page {
+  max-width: 42rem;
+  padding-block: var(--space-6);
+}
+
+.account-card {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.account-switch,
+.account-back {
+  margin: 0;
+  text-align: center;
+}
+
+.text-button {
+  min-height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-link, var(--color-text));
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 @media (min-width: 640px) {
   .top-bar__nav {
     order: 0;

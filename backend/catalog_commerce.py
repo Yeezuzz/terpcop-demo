@@ -11,10 +11,23 @@ from sqlalchemy import text
 from commerce import fail
 
 LISTING_SELECT = """
-    SELECT l.*, c.classification, c.sale_mode, c.price_cents, a.deadline AS auction_deadline
+    SELECT l.*, c.classification, c.sale_mode, c.price_cents,
+           c.status AS commerce_status,
+           a.deadline AS auction_deadline, d.name AS drop_name,
+           d.event_date AS drop_event_date, d.source_url AS drop_source_url,
+           d.status AS drop_status, d.hero_image AS drop_hero_image,
+           d.details AS drop_details, d.is_placeholder AS drop_is_placeholder,
+           seller.username AS seller_username,
+           COALESCE(photo_set.photos, '[]'::json) AS photos
     FROM public."Listings" AS l
     LEFT JOIN commerce.listings AS c ON c.id = l.commerce_listing_id
     LEFT JOIN commerce.auctions AS a ON a.listing_id = c.id
+    LEFT JOIN public.drops AS d ON d.id = l.drop_id
+    LEFT JOIN private.public_profiles AS seller ON seller.id = l.seller_id
+    LEFT JOIN LATERAL (
+        SELECT json_agg(p.storage_path ORDER BY p.position) AS photos
+        FROM public.listing_photos AS p WHERE p.listing_id = l.id
+    ) AS photo_set ON true
 """
 
 
@@ -25,7 +38,10 @@ class ListingCreate(BaseModel):
     title: str
     description: str | None = None
     category: str
+    size: str | None = None
     condition: str
+    drop_id: str | None = None
+    photo_paths: list[str] = Field(default_factory=list)
     selling_type: str | None = None
     asking_price: Decimal = Field(ge=0, le=Decimal("21474836.47"), decimal_places=2)
     classification: Literal["paid", "giveaway"]
@@ -84,6 +100,8 @@ async def publish(session, listing: ListingCreate, auth_user_id: UUID):
         now = await session.scalar(text("SELECT clock_timestamp()"))
         if listing.auction_deadline <= now:
             fail(422, "Auction deadline must be in the future")
+    if any(not path.startswith(f"{auth_user_id}/") for path in listing.photo_paths):
+        fail(403, "Photo paths must belong to your Auth account")
     values = listing.model_dump()
     values.update(
         seller_id=seller_id,
@@ -101,11 +119,21 @@ async def publish(session, listing: ListingCreate, auth_user_id: UUID):
     values["commerce_listing_id"] = commerce_id
     catalog_id = await session.scalar(
         text("""INSERT INTO public."Listings"
-            (seller_id,title,description,category,condition,selling_type,asking_price,status,commerce_listing_id)
-            VALUES (:seller_id,:title,:description,:category,:condition,:selling_type,CAST(:asking_price AS numeric),'Available',:commerce_listing_id)
+            (seller_id,title,description,category,size,condition,drop_id,selling_type,asking_price,status,commerce_listing_id)
+            VALUES (:seller_id,:title,:description,:category,:size,:condition,:drop_id,:selling_type,CAST(:asking_price AS numeric),'Available',:commerce_listing_id)
             RETURNING id"""),
         values,
     )
+    for position, storage_path in enumerate(listing.photo_paths):
+        await session.execute(
+            text("""INSERT INTO public.listing_photos (listing_id,storage_path,position)
+                VALUES (:listing_id,:storage_path,:position)"""),
+            {
+                "listing_id": catalog_id,
+                "storage_path": storage_path,
+                "position": position,
+            },
+        )
     if listing.sale_mode == "auction":
         await session.execute(
             text("""INSERT INTO commerce.auctions (listing_id,deadline,starting_price_cents)

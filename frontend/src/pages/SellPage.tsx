@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  draftFromPhoto,
+  initializeListingFromPhoto,
   getPriceSuggestion,
   listDrops,
   listListings,
@@ -16,7 +16,7 @@ import PriceFields, { type SuggestionView } from '../components/sell/PriceFields
 import ReviewPanel from '../components/sell/ReviewPanel';
 import SellStep from '../components/sell/SellStep';
 import {
-  applyDraft,
+  applyListingDefaults,
   focusFirstInvalid,
   initialValues,
   toPublishInput,
@@ -26,26 +26,22 @@ import {
   type SellFormValues,
 } from '../components/sell/sellForm';
 import '../components/sell/sell.css';
-import { useCurrentUser } from '../session';
+import { useAuth } from '../auth/AuthContext';
 import { ApiError, type Drop, type PriceSuggestionParams } from '../types';
 
-type Phase = 'photo' | 'drafting' | 'editing';
+type Phase = 'photo' | 'editing';
 
 const TOTAL_STEPS = 5;
 
 export default function SellPage() {
   const navigate = useNavigate();
-  const user = useCurrentUser();
+  const { profile } = useAuth();
 
   const [phase, setPhase] = useState<Phase>('photo');
   const [photo, setPhoto] = useState<{ url: string; name: string; file: File } | null>(null);
-  const [draftedFile, setDraftedFile] = useState<File | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
-  const [draftSource, setDraftSource] = useState<'live' | 'saved' | null>(null);
-  const [suggestedDropId, setSuggestedDropId] = useState<string | null>(null);
-  const [draftSizeMissing, setDraftSizeMissing] = useState(false);
-  const [draftVersion, setDraftVersion] = useState(0);
+  const [detailsVersion, setDetailsVersion] = useState(0);
 
   const [values, setValues] = useState<SellFormValues>(initialValues);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -54,7 +50,7 @@ export default function SellPage() {
   const [publishing, setPublishing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const draftRequest = useRef(0);
+  const defaultsRequest = useRef(0);
   const detailsHeadingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -71,11 +67,11 @@ export default function SellPage() {
     };
   }, []);
 
-  // After a draft lands, move focus to the details so keyboard and screen
+  // After the details form opens, move focus there so keyboard and screen
   // reader users continue from there.
   useEffect(() => {
-    if (draftVersion > 0) detailsHeadingRef.current?.focus();
-  }, [draftVersion]);
+    if (detailsVersion > 0) detailsHeadingRef.current?.focus();
+  }, [detailsVersion]);
 
   // ---- price suggestion ----
   const needsPrice = phase === 'editing' && values.mode !== 'free';
@@ -156,21 +152,17 @@ export default function SellPage() {
     updateValues({ price: String(suggestedAmount), priceTouched: false });
   }
 
-  // ---- photo and draft ----
-  async function startDraft(file: File) {
-    const request = ++draftRequest.current;
-    setPhase((current) => (current === 'editing' ? current : 'drafting'));
-    setDraftedFile(file);
-    const draft = await draftFromPhoto(file);
-    if (request !== draftRequest.current) return;
-    setValues((current) => applyDraft(current, draft));
-    setDraftSource(draft.source);
-    setSuggestedDropId(draft.suggestedDropId);
-    setDraftSizeMissing(draft.size === null);
+  // ---- photo and manual details ----
+  async function initializeDetails(file: File) {
+    const request = ++defaultsRequest.current;
+    setPhase('editing');
+    const defaults = await initializeListingFromPhoto(file);
+    if (request !== defaultsRequest.current) return;
+    setValues((current) => applyListingDefaults(current, defaults));
     setErrors({});
     setFormError(null);
     setPhase('editing');
-    setDraftVersion((version) => version + 1);
+    setDetailsVersion((version) => version + 1);
   }
 
   async function handleFile(file: File) {
@@ -184,23 +176,13 @@ export default function SellPage() {
       const url = await preparePhoto(file);
       setPhoto({ url, name: file.name, file });
       clearErrors(['photos']);
-      if (phase === 'photo') await startDraft(file);
+      if (phase === 'photo') await initializeDetails(file);
     } catch (error) {
       setPhotoError(
         error instanceof Error && error.message
           ? `${error.message} Choose a JPG, PNG, or WebP photo.`
           : 'We could not read that photo. Choose a JPG, PNG, or WebP photo.',
       );
-    } finally {
-      setPreparing(false);
-    }
-  }
-
-  async function handleRedraft() {
-    if (!photo) return;
-    setPreparing(true);
-    try {
-      await startDraft(photo.file);
     } finally {
       setPreparing(false);
     }
@@ -224,7 +206,7 @@ export default function SellPage() {
     setPublishing(true);
     setFormError(null);
     try {
-      const listing = await publishListing(toPublishInput(values, priceText, photo?.url ?? null));
+      const listing = await publishListing(toPublishInput(values, priceText, photo?.url ?? null), photo?.file);
       navigate(`/listings/${listing.id}`);
     } catch (error) {
       setPublishing(false);
@@ -243,17 +225,14 @@ export default function SellPage() {
     }
   }
 
-  const drafting = phase === 'drafting';
-  const busy = preparing || drafting;
-  const canRedraft =
-    phase === 'editing' && photo !== null && draftedFile !== null && photo.file !== draftedFile;
+  const busy = preparing;
 
   return (
     <div className="container">
       <PageHeader
         eyebrow="Sell"
         title="Sell an item"
-        description="Add a photo and we draft the listing for you. Check it, set a price and pickup, then publish."
+        description="Add a photo, enter the item details, choose a price and pickup, then publish."
       />
 
       <form className="sell-flow" noValidate onSubmit={handleSubmit} aria-busy={busy || undefined}>
@@ -261,36 +240,18 @@ export default function SellPage() {
           step={1}
           total={TOTAL_STEPS}
           title="Add a photo"
-          description="One photo of the item. The AI reads it to draft your listing."
+          description="Add a clear photo of the item you are selling."
         >
           <PhotoPicker
             photoUrl={photo?.url ?? null}
             photoName={photo?.name ?? null}
             error={photoError ?? errors.photos ?? null}
             busy={busy}
-            canRedraft={canRedraft}
             onFile={handleFile}
-            onRedraft={handleRedraft}
           />
           <div className="sell-status" role="status" aria-live="polite">
-            {preparing && !drafting && <p className="muted">Reading your photo…</p>}
-            {drafting && (
-              <div className="sell-drafting">
-                <span className="sell-drafting__spinner" aria-hidden="true" />
-                <p>
-                  <strong>Drafting your listing</strong>
-                  <span className="muted"> This takes a moment.</span>
-                </p>
-              </div>
-            )}
+            {preparing && <p className="muted">Preparing photo preview…</p>}
           </div>
-          {drafting && (
-            <div className="sell-skeleton" aria-hidden="true">
-              <span className="sell-skeleton__line sell-skeleton__line--wide" />
-              <span className="sell-skeleton__line" />
-              <span className="sell-skeleton__line sell-skeleton__line--short" />
-            </div>
-          )}
         </SellStep>
 
         {phase === 'editing' && (
@@ -305,9 +266,6 @@ export default function SellPage() {
                 values={values}
                 errors={errors}
                 drops={drops}
-                suggestedDropId={suggestedDropId}
-                draftSource={draftSource}
-                draftSizeMissing={draftSizeMissing}
                 onChange={updateValues}
               />
             </SellStep>
@@ -335,7 +293,7 @@ export default function SellPage() {
                 priceText={priceText}
                 photoUrl={photo?.url ?? null}
                 drops={drops}
-                sellerName={user.name}
+                sellerName={profile?.name ?? 'You'}
                 publishing={publishing}
                 formError={formError}
               />

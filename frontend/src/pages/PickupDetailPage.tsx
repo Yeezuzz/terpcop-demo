@@ -9,7 +9,7 @@ import SizeBadge from '../components/SizeBadge';
 import { pickupMeetingLine, pickupModeLine, pickupRole } from '../components/pickups/pickupText';
 import '../components/pickups/pickups.css';
 import { formatWindow, initials } from '../format';
-import { useCurrentUser } from '../session';
+import { useAuth } from '../auth/AuthContext';
 import { ApiError, type PickupDetails, type Profile } from '../types';
 
 type LoadState =
@@ -51,7 +51,8 @@ function DetailSkeleton() {
 
 export default function PickupDetailPage() {
   const { pickupId = '' } = useParams();
-  const user = useCurrentUser();
+  const { profile: user } = useAuth();
+  const currentUser = user!;
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -104,7 +105,7 @@ export default function PickupDetailPage() {
         <PageHeader
           eyebrow="Pickup card"
           title="Pickup not found"
-          description={`This pickup does not exist, or ${user.name} is not one of its two participants. Pickup cards are visible only to the buyer and the seller.`}
+          description={`This pickup does not exist, or ${currentUser.name} is not one of its two participants. Pickup cards are visible only to the buyer and the seller.`}
           actions={backLink}
         />
       </div>
@@ -132,7 +133,7 @@ export default function PickupDetailPage() {
 
   const { details } = state;
   const { pickup, listing, buyer, seller } = details;
-  const role = pickupRole(details, user.id);
+  const role = pickupRole(details, currentUser.id);
 
   return (
     <div className="container pickup-page">

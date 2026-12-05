@@ -7,7 +7,7 @@ import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
 import PickupListItem from '../components/pickups/PickupListItem';
 import '../components/pickups/pickups.css';
-import { useCurrentUser } from '../session';
+import { useAuth } from '../auth/AuthContext';
 import type { PickupDetails } from '../types';
 
 type LoadState =
@@ -33,7 +33,8 @@ function SkeletonRows() {
 }
 
 export default function PickupsPage() {
-  const user = useCurrentUser();
+  const { profile: user } = useAuth();
+  const currentUser = user!;
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -60,17 +61,17 @@ export default function PickupsPage() {
 
   const pickingUp =
     state.status === 'ready'
-      ? state.pickups.filter((details) => details.pickup.buyerId === user.id)
+      ? state.pickups.filter((details) => details.pickup.buyerId === currentUser.id)
       : [];
   const handingOff =
     state.status === 'ready'
-      ? state.pickups.filter((details) => details.pickup.sellerId === user.id)
+      ? state.pickups.filter((details) => details.pickup.sellerId === currentUser.id)
       : [];
 
   return (
     <div className="container pickup-page">
       <PageHeader
-        eyebrow={`Acting as ${user.name} · ${user.roleLabel}`}
+        eyebrow={`Signed in as ${currentUser.name}`}
         title="My pickups"
         description="Meet at a public campus spot during the time window. Payment happens in person at pickup."
       />

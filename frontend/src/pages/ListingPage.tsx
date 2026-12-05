@@ -11,7 +11,7 @@ import BidPanel from '../components/listing/BidPanel';
 import ClaimPanel from '../components/listing/ClaimPanel';
 import '../components/listing/listing.css';
 import { formatDropDate, formatWindow } from '../format';
-import { useCurrentUser } from '../session';
+import { useAuth } from '../auth/AuthContext';
 import { ApiError, type ListingDetails } from '../types';
 
 type LoadResult =
@@ -31,7 +31,7 @@ function capitalize(text: string): string {
 
 export default function ListingPage() {
   const { listingId = '' } = useParams();
-  const user = useCurrentUser();
+  const { profile } = useAuth();
   const [result, setResult] = useState<LoadResult | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -164,16 +164,31 @@ export default function ListingPage() {
         </div>
 
         <div className="listing-page-action">
-          {listing.mode === 'auction' ? (
+          {!profile ? (
+            <section className="bid-panel listing-page-claim">
+              <p>Sign in to reserve, claim, or bid on this listing.</p>
+              <Link
+                to="/account"
+                state={{ from: `/listings/${listing.id}` }}
+                className={buttonClassName('primary')}
+              >
+                Sign in
+              </Link>
+            </section>
+          ) : !listing.commerceId ? (
+            <section className="bid-panel listing-page-claim">
+              <p>This legacy listing is visible, but marketplace actions are unavailable.</p>
+            </section>
+          ) : listing.mode === 'auction' ? (
             <BidPanel
-              key={listing.id}
-              listingId={listing.id}
+              key={listing.commerceId ?? listing.id}
+              listingId={listing.commerceId}
               sellerId={listing.sellerId}
-              userId={user.id}
+              userId={profile.id}
               initialAuction={auction}
             />
           ) : (
-            <ClaimPanel key={listing.id} listing={listing} userId={user.id} pickupId={pickupId} />
+            <ClaimPanel key={listing.id} listing={listing} userId={profile.id} pickupId={pickupId} />
           )}
         </div>
       </div>

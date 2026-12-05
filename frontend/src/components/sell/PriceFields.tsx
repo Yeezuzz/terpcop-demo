@@ -61,7 +61,7 @@ function SuggestionLine({
   );
 }
 
-// Listing mode, price with the AI suggestion, and auction length.
+// Listing mode, suggested price, and auction length.
 export default function PriceFields({
   values,
   errors,

@@ -116,6 +116,10 @@ class Commerce:
 
     def snapshot(self, s, a, user, now):
         p = self.purchase(s, a["listing_id"])
+        bid_count = s.scalar(
+            text("SELECT count(*) FROM commerce.bids WHERE listing_id=:id"),
+            {"id": a["listing_id"]},
+        )
         participated = s.scalar(
             text(
                 "SELECT EXISTS(SELECT 1 FROM commerce.bids WHERE listing_id=:id AND bidder_id=:user)"
@@ -131,7 +135,9 @@ class Commerce:
             "listing_id": a["listing_id"],
             "deadline": a["deadline"],
             "server_time": now,
+            "starting_price_cents": a["starting_price_cents"],
             "current_bid_cents": a["current_bid_cents"],
+            "bid_count": bid_count,
             "minimum_bid_cents": a["starting_price_cents"]
             if a["current_bid_cents"] is None
             else a["current_bid_cents"] + 100,
@@ -141,7 +147,9 @@ class Commerce:
             if now >= a["deadline"]
             else "open",
             "caller_status": status,
-            "purchase_id": p["id"] if p and p["buyer_id"] == user else None,
+            "purchase_id": p["id"]
+            if p and user in (p["buyer_id"], p["seller_id"])
+            else None,
         }
 
     def read(self, listing_id, token):
@@ -288,6 +296,7 @@ class Commerce:
             return {
                 key: p[key]
                 for key in (
+                    "id",
                     "listing_id",
                     "pickup_location",
                     "pickup_start",
@@ -325,3 +334,53 @@ class Commerce:
                     .one()
                 )
             return dict(p)
+
+    def _pickup_details(self, s, purchase_id, user):
+        row = s.execute(
+            text("""SELECT p.*, c.sale_mode, l.id AS catalog_listing_id,
+                    l.title, l.description, l.category, l.size, l.condition,
+                    l.asking_price, l.status AS catalog_status, l.created_at AS listing_created_at,
+                    l.drop_id, d.name AS drop_name, d.event_date AS drop_event_date,
+                    d.source_url AS drop_source_url, d.status AS drop_status,
+                    d.hero_image AS drop_hero_image, d.details AS drop_details,
+                    d.is_placeholder AS drop_is_placeholder,
+                    seller.id AS seller_profile_id, seller.username AS seller_username,
+                    buyer.id AS buyer_profile_id, buyer.username AS buyer_username,
+                    COALESCE(photo_set.photos, '[]'::json) AS photos
+                FROM commerce.purchases AS p
+                JOIN commerce.listings AS c ON c.id = p.listing_id
+                LEFT JOIN public."Listings" AS l ON l.commerce_listing_id = c.id
+                LEFT JOIN public.drops AS d ON d.id = l.drop_id
+                JOIN private.marketplace_profiles AS seller ON seller.auth_user_id = p.seller_id
+                JOIN private.marketplace_profiles AS buyer ON buyer.auth_user_id = p.buyer_id
+                LEFT JOIN LATERAL (
+                    SELECT json_agg(photo.storage_path ORDER BY photo.position) AS photos
+                    FROM public.listing_photos AS photo WHERE photo.listing_id = l.id
+                ) AS photo_set ON true
+                WHERE p.id=:purchase_id
+                  AND (:user = p.buyer_id OR :user = p.seller_id)"""),
+            {"purchase_id": purchase_id, "user": user},
+        ).mappings().first()
+        return dict(row) if row else None
+
+    def list_pickups(self, token):
+        user = self.auth(token)
+        with Session(self.engine) as s, s.begin():
+            ids = s.execute(
+                text("""SELECT id FROM commerce.purchases
+                    WHERE buyer_id=:user OR seller_id=:user ORDER BY created_at DESC"""),
+                {"user": user},
+            ).scalars().all()
+            return [
+                details
+                for purchase_id in ids
+                if (details := self._pickup_details(s, purchase_id, user)) is not None
+            ]
+
+    def get_pickup(self, pickup_id, token):
+        user = self.auth(token)
+        with Session(self.engine) as s, s.begin():
+            details = self._pickup_details(s, pickup_id, user)
+            if details is None:
+                fail(404, "Pickup not found")
+            return details

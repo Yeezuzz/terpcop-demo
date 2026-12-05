@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router-dom';
+import type { ReactNode } from 'react';
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import './App.css';
-import { resetDemoData } from './api/client';
-import UserSwitcher from './components/UserSwitcher';
-import { useCurrentUser } from './session';
+import AccountControls from './components/AccountControls';
+import { AuthProvider, useAuth } from './auth/AuthContext';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const DropPage = lazy(() => import('./pages/DropPage'));
@@ -12,6 +12,7 @@ const SellPage = lazy(() => import('./pages/SellPage'));
 const PickupsPage = lazy(() => import('./pages/PickupsPage'));
 const PickupDetailPage = lazy(() => import('./pages/PickupDetailPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
+const AccountPage = lazy(() => import('./pages/AccountPage'));
 
 type DbStatus = 'checking' | 'connected' | 'offline';
 
@@ -35,7 +36,7 @@ function DbStatusDot() {
   const label = {
     checking: 'Checking backend…',
     connected: 'Backend connected',
-    offline: 'Backend offline (demo uses mock data)',
+    offline: 'Backend offline',
   }[status];
 
   return (
@@ -47,20 +48,12 @@ function DbStatusDot() {
 }
 
 function Footer() {
-  function handleReset() {
-    resetDemoData();
-    window.location.reload();
-  }
-
   return (
     <footer className="site-footer">
       <div className="container site-footer__inner">
-        <p className="muted">Demo data. Payment happens in person at pickup.</p>
+        <p className="muted">Payment happens in person at pickup.</p>
         <div className="site-footer__tools">
           <DbStatusDot />
-          <button type="button" className="btn btn--ghost site-footer__reset" onClick={handleReset}>
-            Reset demo data
-          </button>
         </div>
       </div>
     </footer>
@@ -88,31 +81,41 @@ function TopBar() {
             My pickups
           </NavLink>
         </nav>
-        <UserSwitcher />
+        <AccountControls />
       </div>
     </header>
   );
 }
 
 function AppRoutes() {
-  const user = useCurrentUser();
-  // Keyed by the acting user so switching accounts remounts the page and
-  // reloads its data.
+  const { profile } = useAuth();
+  const user = profile?.id ?? 'public';
   return (
-    <main id="main" className="site-main" key={user.id}>
+    <main id="main" className="site-main" key={user}>
       <Suspense fallback={<p className="container page-loading">Loading…</p>}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/drops/:dropId" element={<DropPage />} />
           <Route path="/listings/:listingId" element={<ListingPage />} />
-          <Route path="/sell" element={<SellPage />} />
-          <Route path="/pickups" element={<PickupsPage />} />
-          <Route path="/pickups/:pickupId" element={<PickupDetailPage />} />
+          <Route path="/account" element={<AccountPage />} />
+          <Route path="/sell" element={<RequireProfile><SellPage /></RequireProfile>} />
+          <Route path="/pickups" element={<RequireProfile><PickupsPage /></RequireProfile>} />
+          <Route path="/pickups/:pickupId" element={<RequireProfile><PickupDetailPage /></RequireProfile>} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
     </main>
   );
+}
+
+function RequireProfile({ children }: { children: ReactNode }) {
+  const { status } = useAuth();
+  const location = useLocation();
+  if (status === 'loading') return <p className="container page-loading" role="status">Checking account…</p>;
+  if (status !== 'authenticated') {
+    return <Navigate to="/account" replace state={{ from: `${location.pathname}${location.search}` }} />;
+  }
+  return children;
 }
 
 export default function App() {
@@ -121,11 +124,13 @@ export default function App() {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <div className="site">
-        <TopBar />
-        <AppRoutes />
-        <Footer />
-      </div>
+      <AuthProvider>
+        <div className="site">
+          <TopBar />
+          <AppRoutes />
+          <Footer />
+        </div>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

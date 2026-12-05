@@ -1,3 +1,4 @@
+import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -6,13 +7,19 @@ from functools import lru_cache
 from typing import Annotated, NoReturn
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth import AuthenticatedProfile, get_current_profile, get_verified_auth_user_id
+from auth import (
+    AuthenticatedProfile,
+    VerifiedAuthIdentity,
+    get_current_profile,
+    get_verified_auth_identity,
+    get_verified_auth_user_id,
+)
 from catalog_commerce import (
     LISTING_SELECT,
     ListingCreate,
@@ -59,17 +66,15 @@ app = FastAPI(
 
 
 class UserCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    username: str
-    email: str
+    username: str = Field(min_length=2, max_length=40)
 
 
 class UserUpdate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    username: str | None = None
-    email: str | None = None
+    username: str = Field(min_length=2, max_length=40)
 
 
 class ListingUpdate(BaseModel):
@@ -79,6 +84,8 @@ class ListingUpdate(BaseModel):
     description: str | None = None
     category: str | None = None
     condition: str | None = None
+    size: str | None = None
+    drop_id: str | None = None
     selling_type: str | None = None
     asking_price: float | None = Field(default=None, ge=0)
     status: str | None = None
@@ -105,11 +112,10 @@ CatalogCaller = Annotated[UUID, Depends(catalog_caller)]
 
 
 def user_row(row) -> dict:
-    """Return profile fields without exposing the internal Auth UUID."""
+    """Return a safe public profile without email or the internal Auth UUID."""
     return {
         "id": row["id"],
         "username": row["username"],
-        "email": row["email"],
         "created_at": row["created_at"],
     }
 
@@ -131,25 +137,83 @@ async def database_ping(session: CatalogSession):
     return {"message": result.scalar_one()}
 
 
+def drop_row(row) -> dict:
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "date": row["event_date"].isoformat() if row["event_date"] else "TBD",
+        "source_url": row["source_url"],
+        "status": row["status"],
+        "hero_image": row["hero_image"],
+        "details": row["details"],
+        "is_placeholder": row["is_placeholder"],
+    }
+
+
+@app.get("/drops")
+async def list_drops(session: CatalogSession):
+    try:
+        result = await session.execute(
+            text("SELECT * FROM public.drops ORDER BY (status='upcoming') DESC, event_date DESC NULLS LAST, name")
+        )
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+    return [drop_row(row) for row in result.mappings().all()]
+
+
+@app.get("/drops/{drop_id}")
+async def get_drop(drop_id: str, session: CatalogSession):
+    try:
+        result = await session.execute(
+            text("SELECT * FROM public.drops WHERE id=:id"), {"id": drop_id}
+        )
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+    row = result.mappings().first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Drop not found")
+    return drop_row(row)
+
+
 @app.get("/users")
 async def list_users(session: CatalogSession):
     try:
-        result = await session.execute(text('SELECT * FROM public."Users" ORDER BY id'))
+        result = await session.execute(
+            text("SELECT id, username, created_at FROM private.public_profiles ORDER BY id")
+        )
     except SQLAlchemyError as exc:
         raise_database_error(exc)
     return [user_row(row) for row in result.mappings().all()]
 
 
 @app.post("/users", status_code=201)
-async def create_user(user: UserCreate, session: CatalogSession):
+async def create_user(
+    user: UserCreate,
+    session: CatalogSession,
+    identity: VerifiedAuthIdentity = Depends(get_verified_auth_identity),
+):
     try:
+        await session.execute(
+            text("SELECT set_config('request.jwt.claims', :claims, true)"),
+            {"claims": json.dumps({"sub": str(identity.auth_user_id)})},
+        )
+        existing = await session.scalar(
+            text('SELECT id FROM public."Users" WHERE auth_user_id=:auth_user_id'),
+            {"auth_user_id": identity.auth_user_id},
+        )
+        if existing is not None:
+            raise HTTPException(status_code=409, detail="Marketplace profile already exists")
         result = await session.execute(
             text(
-                'INSERT INTO public."Users" (username, email) '
-                "VALUES (:username, :email) "
-                "RETURNING id, username, email, created_at"
+                'INSERT INTO public."Users" (username, email, auth_user_id) '
+                "VALUES (:username, :email, :auth_user_id) "
+                "RETURNING id, username, created_at"
             ),
-            user.model_dump(),
+            {
+                "username": user.username,
+                "email": identity.email,
+                "auth_user_id": identity.auth_user_id,
+            },
         )
         row = result.mappings().one()
         await session.commit()
@@ -164,12 +228,30 @@ async def create_user(user: UserCreate, session: CatalogSession):
     return user_row(row)
 
 
+@app.get("/users/me")
+async def get_my_profile(
+    session: CatalogSession,
+    profile: AuthenticatedProfile = Depends(get_current_profile),
+):
+    try:
+        result = await session.execute(
+            text("SELECT id, username, created_at FROM private.public_profiles WHERE id=:id"),
+            {"id": profile.profile_id},
+        )
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+    row = result.mappings().first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return user_row(row)
+
+
 @app.get("/users/{user_id}")
 async def get_user(user_id: int, session: CatalogSession):
     try:
         result = await session.execute(
             text(
-                'SELECT id, username, email, created_at FROM public."Users" '
+                "SELECT id, username, created_at FROM private.public_profiles "
                 "WHERE id = :user_id"
             ),
             {"user_id": user_id},
@@ -187,23 +269,22 @@ async def update_user(
     user_id: int,
     user: UserUpdate,
     session: CatalogSession,
+    profile: AuthenticatedProfile = Depends(get_current_profile),
 ):
-    updates = user.model_dump(exclude_unset=True)
-    if not updates:
-        raise HTTPException(
-            status_code=400, detail="Provide at least one field to update"
-        )
-    if any(value is None for value in updates.values()):
-        raise HTTPException(status_code=400, detail="User fields cannot be null")
-
-    assignments = ", ".join(f"{field} = :{field}" for field in updates)
+    if user_id != profile.profile_id:
+        raise HTTPException(status_code=403, detail="Only your own profile can be updated")
     try:
         result = await session.execute(
             text(
-                f'UPDATE public."Users" SET {assignments} WHERE id = :user_id '
-                "RETURNING id, username, email, created_at"
+                'UPDATE public."Users" SET username=:username '
+                'WHERE id=:user_id AND auth_user_id=:auth_user_id '
+                "RETURNING id, username, created_at"
             ),
-            {**updates, "user_id": user_id},
+            {
+                "username": user.username,
+                "user_id": user_id,
+                "auth_user_id": profile.auth_user_id,
+            },
         )
         row = result.mappings().first()
         if row is None:
@@ -212,9 +293,7 @@ async def update_user(
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()
-        raise HTTPException(
-            status_code=409, detail="A user with those details already exists"
-        ) from exc
+        raise HTTPException(status_code=409, detail="Username is already in use") from exc
     except SQLAlchemyError as exc:
         await session.rollback()
         raise_database_error(exc)
@@ -256,6 +335,10 @@ async def list_listings(
     selling_type: str | None = None,
     status: str | None = None,
     seller_id: int | None = None,
+    drop_id: str | None = None,
+    size: str | None = None,
+    include_inactive: bool = False,
+    limit: int = Query(default=50, ge=1, le=100),
 ):
     filters = []
     params = {}
@@ -265,25 +348,74 @@ async def list_listings(
         ("selling_type", selling_type),
         ("status", status),
         ("seller_id", seller_id),
+        ("drop_id", drop_id),
+        ("size", size),
     ):
         if value is not None:
             filters.append(f"l.{field} = :{field}")
             params[field] = value
-    if q:
-        filters.append("(l.title ILIKE :q OR l.description ILIKE :q)")
-        params["q"] = f"%{q}%"
+    if not include_inactive:
+        filters.append("l.status = 'Available'")
+    if q and q.strip():
+        for index, term in enumerate(q.lower().split()):
+            key = f"q_{index}"
+            filters.append(
+                f"(l.title ILIKE :{key} OR l.description ILIKE :{key} "
+                f"OR l.category ILIKE :{key} OR d.name ILIKE :{key})"
+            )
+            params[key] = f"%{term}%"
     where_clause = f"WHERE {' AND '.join(filters)}" if filters else ""
     try:
         result = await session.execute(
             text(
                 LISTING_SELECT
-                + f" {where_clause} ORDER BY l.created_at DESC, l.id DESC"
+                + f" {where_clause} ORDER BY l.created_at DESC, l.id DESC LIMIT :limit"
             ),
-            params,
+            {**params, "limit": limit},
         )
     except SQLAlchemyError as exc:
         raise_database_error(exc)
     return [dict(row) for row in result.mappings().all()]
+
+
+@app.get("/price-suggestions")
+async def price_suggestion(
+    category: str,
+    session: CatalogSession,
+    drop_id: str | None = None,
+    size: str | None = None,
+):
+    try:
+        result = await session.execute(
+            text("""SELECT l.id, l.drop_id, l.size,
+                    CASE WHEN c.sale_mode='auction'
+                         THEN COALESCE(a.current_bid_cents / 100.0, l.asking_price)
+                         ELSE l.asking_price END AS comparable_price
+                FROM public."Listings" AS l
+                LEFT JOIN commerce.listings AS c ON c.id=l.commerce_listing_id
+                LEFT JOIN commerce.auctions AS a ON a.listing_id=c.id
+                WHERE l.category=:category
+                  AND l.status IN ('Available','Sold','Out of stock')
+                  AND l.asking_price > 0"""),
+            {"category": category},
+        )
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+    pool = [row for row in result.mappings().all() if row["comparable_price"] is not None]
+    tiers = [
+        [row for row in pool if row["drop_id"] == drop_id] if drop_id else [],
+        [row for row in pool if row["size"] == size] if size else [],
+        pool,
+    ]
+    samples = next((tier for tier in tiers if len(tier) >= 3), pool)
+    amount = None
+    if len(samples) >= 3:
+        amount = round(sum(float(row["comparable_price"]) for row in samples) / len(samples))
+    return {
+        "amount": amount,
+        "sample_count": len(samples),
+        "sample_listing_ids": [row["id"] for row in samples],
+    }
 
 
 @app.get("/users/{user_id}/listings")
@@ -611,7 +743,8 @@ def buy(
     listing_id: UUID,
     profile: AuthenticatedProfile = Depends(get_current_profile),
 ):
-    return service().acquire(listing_id, False, str(profile.auth_user_id))
+    purchase = service().acquire(listing_id, False, str(profile.auth_user_id))
+    return service().get_pickup(purchase["id"], str(profile.auth_user_id))
 
 
 @app.post("/listings/{listing_id}/claim")
@@ -619,7 +752,8 @@ def claim(
     listing_id: UUID,
     profile: AuthenticatedProfile = Depends(get_current_profile),
 ):
-    return service().acquire(listing_id, True, str(profile.auth_user_id))
+    purchase = service().acquire(listing_id, True, str(profile.auth_user_id))
+    return service().get_pickup(purchase["id"], str(profile.auth_user_id))
 
 
 @app.get("/purchases/{purchase_id}")
@@ -644,3 +778,16 @@ def checkout(
     profile: AuthenticatedProfile = Depends(get_current_profile),
 ):
     return service().checkout(purchase_id, str(profile.auth_user_id), submit=True)
+
+
+@app.get("/me/pickups")
+def list_my_pickups(profile: AuthenticatedProfile = Depends(get_current_profile)):
+    return service().list_pickups(str(profile.auth_user_id))
+
+
+@app.get("/pickups/{pickup_id}")
+def get_pickup(
+    pickup_id: UUID,
+    profile: AuthenticatedProfile = Depends(get_current_profile),
+):
+    return service().get_pickup(pickup_id, str(profile.auth_user_id))

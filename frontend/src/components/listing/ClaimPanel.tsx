@@ -38,7 +38,10 @@ export default function ClaimPanel({ listing, userId, pickupId }: ClaimPanelProp
     if (submitting) return;
     setSubmitting(true);
     try {
-      const pickup = isFree ? await claimListing(listing.id) : await reserveListing(listing.id);
+      if (!listing.commerceId) throw new Error('This listing is not available for marketplace actions.');
+      const pickup = isFree
+        ? await claimListing(listing.commerceId)
+        : await reserveListing(listing.commerceId);
       setOutcome({ kind: 'done', pickupId: pickup.id });
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === 'ALREADY_CLAIMED') {

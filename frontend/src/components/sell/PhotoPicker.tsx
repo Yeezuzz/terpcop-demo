@@ -1,17 +1,13 @@
 import { useState, type DragEvent } from 'react';
-import Button from '../Button';
 import { describedBy, errorId, fieldId } from './sellForm';
 
 interface PhotoPickerProps {
   photoUrl: string | null;
   photoName: string | null;
   error: string | null;
-  // True while the photo is being read or drafted.
+  // True while the photo preview is being prepared.
   busy: boolean;
-  // Shown after a new photo is chosen once a draft already exists.
-  canRedraft: boolean;
   onFile: (file: File) => void;
-  onRedraft: () => void;
 }
 
 // A real file input with a label, plus a drag-and-drop zone around it.
@@ -20,9 +16,7 @@ export default function PhotoPicker({
   photoName,
   error,
   busy,
-  canRedraft,
   onFile,
-  onRedraft,
 }: PhotoPickerProps) {
   const [dragging, setDragging] = useState(false);
   const inputId = fieldId('photos');
@@ -95,16 +89,6 @@ export default function PhotoPicker({
           <p className="field-error" id={errorId('photos')} role="alert">
             {error}
           </p>
-        )}
-        {canRedraft && (
-          <div className="sell-photo__redraft">
-            <p className="field-hint">
-              New photo added. Your details below are unchanged.
-            </p>
-            <Button variant="secondary" onClick={onRedraft} disabled={busy}>
-              Draft again from this photo
-            </Button>
-          </div>
         )}
       </div>
     </div>

@@ -15,7 +15,12 @@ from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from supabase import create_client
 from supabase.client import Client, ClientOptions
-from supabase_auth.errors import AuthApiError, AuthError, AuthInvalidJwtError, AuthRetryableError
+from supabase_auth.errors import (
+    AuthApiError,
+    AuthError,
+    AuthInvalidJwtError,
+    AuthRetryableError,
+)
 
 from database import get_session
 
@@ -27,6 +32,12 @@ bearer_scheme = HTTPBearer(auto_error=False)
 class AuthenticatedProfile:
     auth_user_id: UUID
     profile_id: int
+
+
+@dataclass(frozen=True)
+class VerifiedAuthIdentity:
+    auth_user_id: UUID
+    email: str
 
 
 @lru_cache(maxsize=1)
@@ -45,9 +56,9 @@ def get_supabase_client() -> Client:
     )
 
 
-async def get_verified_auth_user_id(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-) -> UUID:
+async def _verified_claims(
+    credentials: HTTPAuthorizationCredentials | None,
+) -> dict:
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(status_code=401, detail="Bearer token required")
 
@@ -67,11 +78,37 @@ async def get_verified_auth_user_id(
         raise HTTPException(status_code=503, detail="Supabase Auth unavailable") from exc
 
     claims = response.claims if response is not None else None
-    subject = claims.get("sub") if claims else None
+    if not claims:
+        raise HTTPException(status_code=401, detail="Bearer token has no valid claims")
+    return claims
+
+
+async def get_verified_auth_user_id(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> UUID:
+    claims = await _verified_claims(credentials)
+    subject = claims.get("sub")
     try:
         return UUID(subject)
     except (TypeError, ValueError, AttributeError) as exc:
         raise HTTPException(status_code=401, detail="Bearer token has no valid user identity") from exc
+
+
+async def get_verified_auth_identity(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> VerifiedAuthIdentity:
+    claims = await _verified_claims(credentials)
+    try:
+        auth_user_id = UUID(claims.get("sub"))
+        email = claims.get("email")
+        if not isinstance(email, str) or not email.strip():
+            raise ValueError("verified email claim is missing")
+        return VerifiedAuthIdentity(auth_user_id=auth_user_id, email=email.strip())
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise HTTPException(
+            status_code=401,
+            detail="Bearer token has no valid user identity and email",
+        ) from exc
 
 
 async def get_current_profile(

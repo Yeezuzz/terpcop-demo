@@ -6,10 +6,10 @@ export type ViewerStatus = 'leading' | 'outbid' | 'won' | 'ended';
 // Leading / Outbid / Won / Ended for the acting user, or null when they have
 // not bid on a running auction.
 export function viewerStatus(state: AuctionState, userId: UserId): ViewerStatus | null {
-  const isLeader = state.auction.leaderId === userId;
-  if (state.ended) return isLeader ? 'won' : 'ended';
-  if (isLeader) return 'leading';
-  if (state.bids.some((bid) => bid.bidderId === userId)) return 'outbid';
+  void userId;
+  if (state.ended) return state.callerStatus === 'won' ? 'won' : 'ended';
+  if (state.callerStatus === 'leading') return 'leading';
+  if (state.callerStatus === 'outbid') return 'outbid';
   return null;
 }
 

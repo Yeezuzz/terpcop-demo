@@ -1,12 +1,10 @@
-// Domain types for TerpCop. They mirror the planned database schema so the
-// mock API in src/api/mock.ts can be swapped for FastAPI routes later.
+// Domain types used by the React UI and FastAPI adapter.
 
 export type UserId = string;
 
 export interface Profile {
   id: UserId;
   name: string;
-  // Short role label used by the demo account switcher, e.g. "Seller".
   roleLabel: string;
 }
 
@@ -49,6 +47,8 @@ export type ListingStatus = 'draft' | 'active' | 'claimed' | 'reserved' | 'ended
 
 export interface Listing {
   id: string;
+  // Separate UUID used only for commerce actions; id remains the catalog route ID.
+  commerceId: string | null;
   dropId: string | null;
   sellerId: UserId;
   title: string;
@@ -62,7 +62,7 @@ export interface Listing {
   price: number | null;
   status: ListingStatus;
   isDemo: boolean;
-  // Image URLs (data URLs in the mock). Empty means "use a placeholder".
+  // Public Supabase Storage URLs. Empty means "use a placeholder".
   photos: string[];
   pickupLocation: string;
   pickupWindowStart: string;
@@ -104,16 +104,13 @@ export interface Pickup {
   createdAt: string;
 }
 
-// AI-drafted listing fields returned by draftFromPhoto.
-export interface ListingDraft {
+// Blank listing fields initialized after a photo is selected.
+export interface ListingDefaults {
   title: string;
   description: string;
   category: Category;
   size: Size | null;
   condition: Condition;
-  suggestedDropId: string | null;
-  // 'live' when the AI produced the draft; 'saved' when the fallback was used.
-  source: 'live' | 'saved';
 }
 
 export interface PriceSuggestion {
@@ -140,10 +137,9 @@ export interface ListingDetails {
 
 export interface AuctionState {
   listingId: string;
-  sellerId: UserId;
   auction: Auction;
-  // Newest first.
-  bids: Bid[];
+  bidCount: number;
+  callerStatus: 'not_bid' | 'leading' | 'outbid' | 'won';
   // The smallest amount the next bid may be.
   minimumBid: number;
   ended: boolean;
@@ -195,6 +191,10 @@ export interface PublishListingInput {
 
 export type ApiErrorCode =
   | 'NOT_FOUND'
+  | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
+  | 'CONFLICT'
+  | 'NETWORK_ERROR'
   | 'VALIDATION_ERROR'
   | 'INVALID_MODE'
   | 'BID_TOO_LOW'
@@ -202,8 +202,7 @@ export type ApiErrorCode =
   | 'SELLER_CANNOT_CLAIM'
   | 'AUCTION_ENDED'
   | 'AUCTION_NOT_ENDED'
-  | 'ALREADY_CLAIMED'
-  | 'DRAFT_FAILED';
+  | 'ALREADY_CLAIMED';
 
 export interface ApiErrorDetails {
   // Present on BID_TOO_LOW.

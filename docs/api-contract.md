@@ -1,242 +1,98 @@
-# TerpCop API contract (proposed)
+# TerpCop live storefront contract
 
-This is the contract the frontend expects from FastAPI. Each route maps 1:1 to
-a function in `frontend/src/api/client.ts`, which today calls the localStorage
-mock in `frontend/src/api/mock.ts`. Types referenced below are defined in
-`frontend/src/types.ts`.
+The React app calls FastAPI through the Vite `/api` proxy. Supabase Auth owns
+credentials and sessions; the browser sends its access token to protected API
+routes. FastAPI verifies the token, derives the Auth UUID, maps it to the
+marketplace profile, and is the only application connection to PostgreSQL.
+The browser uses the Supabase publishable key only for Auth and authenticated
+uploads to the public listing photo bucket.
 
-## Conventions
+## Account flow
 
-- All routes live under `/api` (the Vite dev proxy strips `/api` before
-  forwarding to FastAPI on port 8000, so FastAPI itself serves `/drops`, etc.).
-- JSON uses camelCase keys. Dates are ISO 8601 strings. Money is whole dollars
-  (integers).
-- The acting user comes from auth (for the demo, an `X-Demo-User` header is
-  enough). Routes marked "auth" need it.
-- Errors return a non-2xx status with this body:
+1. Sign up or sign in through Supabase Auth. Passwords never reach FastAPI.
+2. After sign-in, `GET /users/me` resolves the linked marketplace profile.
+3. If no profile exists, the user chooses a username. `POST /users` accepts
+   only that username; FastAPI gets the Auth UUID and email from verified JWT
+   claims and creates the profile. Existing unlinked legacy profiles are not
+   matched by email.
+4. Marketplace writes and pickup/offer data require an active linked profile.
+   Public listing and drop reads remain anonymous. Profile responses use the
+   safe public profile view and do not expose email or Auth UUIDs.
 
-  ```json
-  { "error": { "code": "BID_TOO_LOW", "message": "Bid at least $28.", "details": { "minimumBid": 28 } } }
-  ```
+## Routes used by the frontend
 
-| Code | HTTP | Meaning | `details` |
-|------|------|---------|-----------|
-| `NOT_FOUND` | 404 | Drop, listing, or pickup does not exist (or is not visible to the user) | — |
-| `VALIDATION_ERROR` | 422 | Input failed validation | `fields`: `{ field: message }` |
-| `INVALID_MODE` | 409 | Action does not match the listing's mode (e.g. bidding on a free listing) | — |
-| `BID_TOO_LOW` | 409 | Bid is below the minimum | `minimumBid`: the new minimum |
-| `SELLER_CANNOT_BID` | 403 | The seller tried to bid on their own auction | — |
-| `SELLER_CANNOT_CLAIM` | 403 | The seller tried to claim or reserve their own listing | — |
-| `AUCTION_ENDED` | 409 | The auction deadline has passed | — |
-| `AUCTION_NOT_ENDED` | 409 | Close was requested before the deadline | — |
-| `ALREADY_CLAIMED` | 409 | Listing was already claimed, reserved, or has a pickup | — |
-| `DRAFT_FAILED` | 503 | Live AI drafting is unavailable | — |
+| UI action | FastAPI route | Identity/ID notes |
+|---|---|---|
+| Browse drops | `GET /drops`, `GET /drops/{drop_id}` | Public; curated records in `public.drops`. |
+| Browse/search/filter listings | `GET /listings` | Public; accepts `drop_id`, `size`, `q`, `include_inactive`, and `limit`. Each search word must match title, description, category, or drop name. Returns catalog bigint `id` and commerce UUID `commerce_listing_id`. |
+| Listing detail | `GET /listings/{catalog_id}` | Public; includes seller's public username, drop, photos, and auction summary. |
+| Price suggestion | `GET /price-suggestions?category=&drop_id=&size=` | Public, computed from saved paid listings. |
+| Create profile | `POST /users` | Authenticated; body is `{ "username": "..." }`. |
+| Current profile | `GET /users/me` | Authenticated. |
+| Publish listing | `POST /listings` | Authenticated; body includes title/details, `drop_id`, `size`, price/mode, pickup window, and `photo_paths`. Server derives seller. |
+| Claim or reserve | `POST /listings/{commerce_id}/claim` or `/buy` | Authenticated; returns pickup details. |
+| Auction state/bid/finalize | `GET /auctions/{commerce_id}`, `POST /auctions/{commerce_id}/bids`, `POST /auctions/{commerce_id}/finalize` | Authenticated; bids use integer `amount_cents`. |
+| Pickups | `GET /me/pickups`, `GET /pickups/{purchase_id}` | Authenticated; only buyer and seller can read the pickup card. |
 
-## Core rules the backend must enforce
+The UI keeps catalog bigint IDs for links and browse records. Commerce actions
+must use the `commerce_listing_id` UUID. A legacy listing without that UUID can
+still be browsed but cannot be claimed, reserved, or bid on through commerce.
+Prices are displayed in whole dollars; the adapter converts them to decimal
+prices for catalog creation and integer cents for auction bids.
 
-- A listing has exactly one mode: `free`, `fixed`, or `auction`.
-- **Bids:** the first bid must be at least the starting price; each later bid
-  must be at least the current high bid + $1. Reject seller bids
-  (`SELLER_CANNOT_BID`) and bids at or after the deadline (`AUCTION_ENDED`).
-- **Closing:** closing is idempotent. With bids, it creates exactly one pickup
-  for the highest bidder; with no bids, none. Reading auction state after the
-  deadline closes the auction automatically.
-- **Claims and reservations:** the first request wins and creates one pickup;
-  later requests get `ALREADY_CLAIMED`. `pickups.listing_id` is UNIQUE, so a
-  listing can never have two pickups. Do the check and insert in one
-  transaction.
-- Pickups are visible only to their buyer and seller.
+## Tables and storage
 
----
+- `auth.users`: Supabase-owned credentials and sessions. Never duplicate
+  passwords in marketplace tables.
+- `public."Users"`: marketplace profile (`id`, `username`, `email`,
+  `auth_user_id`, `deactivated_at`). `auth_user_id` maps to `auth.users.id`.
+- `public.drops`: curated drop names, dates, status, source, and presentation
+  metadata. The SQL seeds only the curated storefront drop records.
+- `public."Listings"`: catalog content, seller profile ID, drop, size,
+  asking price/status, and `commerce_listing_id`.
+- `public.listing_photos`: listing-to-Storage-path metadata and display order.
+- `commerce.listings`, `commerce.auctions`, `commerce.bids`,
+  `commerce.purchases`: existing transactional commerce records. Purchases
+  are the pickup records, so a second pickup table is unnecessary.
+- Supabase Storage bucket `listing-photos`: public image reads; authenticated
+  uploads/deletes are restricted to a folder named for the caller's Auth UUID.
 
-## listDrops
+The checked-in logs report PostgreSQL `42P01` for `commerce.listings` and
+`public.drops`. This is a schema-readiness failure: PostgreSQL is receiving the
+queries, but those relations are absent. A successful `/auth/v1/health` request
+does not test the database connection or schema.
 
-| | |
-|---|---|
-| Method and path | `GET /api/drops` |
-| Request | none |
-| Response | `Drop[]`, upcoming drops first, then past drops |
-| Errors | none |
+Before DDL, run `backend/sql/marketplace_store_preflight.sql` in the hosted
+Supabase SQL editor. It is read-only and reports missing relations/columns,
+marketplace role attributes, relevant grants, and RLS policies. Inspect partial
+objects before applying migrations: some commerce files contain non-idempotent
+`CREATE` statements. Apply only missing scripts in dependency order: first
+`marketplace_cloud_setup.sql` (if needed), applicable marketplace delete
+setup, then `20261204210000_commerce.sql`,
+`20261204235500_commerce_pickup.sql`,
+`20261205010000_catalog_commerce_bridge.sql`,
+`20261205020000_keep_direct_offers_legacy.sql`, and finally
+`backend/sql/20261205030000_marketplace_store_setup.sql`. Do not apply the
+disposable baseline to the hosted project. The final setup adds drop and size
+columns, photo metadata, internal profile mapping, RLS/grants, and Storage.
 
-```json
-[{ "id": "drop-gold-rush-2026", "name": "Gold Rush 2026", "date": "TBD", "sourceUrl": "https://app.umterps.com/studentcentral", "status": "upcoming", "heroImage": null, "details": "Gates open 7:00 p.m.", "isPlaceholder": false }]
-```
+The backend reads `DATABASE_URL` (or the legacy `DB_URL`) from `backend/.env`.
+Use the restricted `marketplace_api` PostgreSQL role and TLS; for local IPv4
+networks use Supabase Session Pooler with the exact project-scoped username,
+host, port, and database from the Dashboard Connect panel. The role password
+must be provisioned securely and URL-encoded if it contains reserved URL
+characters. FastAPI separately requires `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY` to verify Auth tokens. A legacy `SUPABASE_KEY`
+variable is not read by the Auth verifier. Never expose the database URL in
+frontend configuration; it uses only `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_PUBLISHABLE_KEY`.
 
-## getDrop
+After schema repair, confirm the backend connects as `marketplace_api`, then
+check `/db/ping`, `GET /drops`, and `GET /listings` in that order. `/db/ping`
+proves connectivity only; the latter routes verify the newly required schema.
 
-| | |
-|---|---|
-| Method and path | `GET /api/drops/{dropId}` |
-| Request | path `dropId` |
-| Response | `Drop` |
-| Errors | `NOT_FOUND` |
-
-## listListings
-
-| | |
-|---|---|
-| Method and path | `GET /api/listings?dropId=&q=&size=&includeInactive=&limit=` |
-| Request | all query params optional. `q` matches title, description, category, and drop name (every word must match). `size` is one of `XS S M L XL XXL`. `includeInactive=false` (default) returns only `active` listings. |
-| Response | `ListingSummary[]` (`{ listing, auction }`), newest first. `auction` is null unless mode is `auction`. |
-| Errors | `VALIDATION_ERROR` for an unknown size |
-
-## getListing
-
-| | |
-|---|---|
-| Method and path | `GET /api/listings/{listingId}` (auth optional) |
-| Request | path `listingId` |
-| Response | `ListingDetails`: `{ listing, auction, drop, seller, pickupId }`. `pickupId` is set only when a pickup exists and the caller is its buyer or seller. |
-| Errors | `NOT_FOUND` |
-
-## draftFromPhoto
-
-| | |
-|---|---|
-| Method and path | `POST /api/drafts` (auth, `multipart/form-data` with `photo`) |
-| Request | one image file |
-| Response | `ListingDraft`: `{ title, description, category, size, condition, suggestedDropId, source: "live" }`. `size` is null when the tag is unreadable. |
-| Errors | `DRAFT_FAILED` (503). The client then falls back to a saved draft with `source: "saved"` and labels it in the UI. |
-
-## getPriceSuggestion
-
-| | |
-|---|---|
-| Method and path | `GET /api/price-suggestions?category=&dropId=&size=` |
-| Request | `category` required; `dropId` and `size` optional |
-| Response | `PriceSuggestion`: `{ amount, sampleCount, sampleListingIds }` |
-| Errors | `VALIDATION_ERROR` for a missing category |
-
-Rule: comparables are `active` or `ended` listings in the same category with a
-price (fixed price, or high bid / starting price for auctions; free listings
-are excluded). Use the narrowest set with at least 3 samples: same drop, then
-same size, then category only. `amount` is the rounded average; with fewer than
-3 samples `amount` is null. `sampleListingIds` always lists the samples used.
-
-```json
-{ "amount": 18, "sampleCount": 4, "sampleListingIds": ["listing-gr-tee-m", "listing-gr-tee-l", "listing-gr-tee-s", "listing-gr-tee-xl"] }
-```
-
-## publishListing
-
-| | |
-|---|---|
-| Method and path | `POST /api/listings` (auth) |
-| Request | `PublishListingInput` (below) |
-| Response | `201` with the created `Listing` (`status: "active"`). For auctions the server also creates the auction with `deadline = now + durationMinutes`. |
-| Errors | `VALIDATION_ERROR` with `fields` (title, price, durationMinutes, pickupLocation, pickupWindowStart, pickupWindowEnd) |
-
-```json
-{
-  "title": "Gold Rush 2025-26 gold student tee",
-  "description": "Worn once.",
-  "category": "t-shirt",
-  "size": "M",
-  "condition": "good",
-  "dropId": "drop-gold-rush-2025-26",
-  "mode": "auction",
-  "price": 15,
-  "durationMinutes": 2,
-  "photos": ["<uploaded photo URL>"],
-  "pickupLocation": "Stamp Student Union",
-  "pickupWindowStart": "2026-12-10T17:00:00.000Z",
-  "pickupWindowEnd": "2026-12-10T19:00:00.000Z"
-}
-```
-
-`price` is required (at least $1, whole dollars) for `fixed` and `auction`
-and ignored for `free`. `durationMinutes` is required for `auction`.
-`pickupLocation` must be one of the public campus spots.
-
-## claimListing
-
-| | |
-|---|---|
-| Method and path | `POST /api/listings/{listingId}/claim` (auth) |
-| Request | none |
-| Response | `201` with the created `Pickup` (`amount: null`) |
-| Errors | `NOT_FOUND`, `INVALID_MODE` (not a free listing), `SELLER_CANNOT_CLAIM`, `ALREADY_CLAIMED` |
-
-## reserveListing
-
-| | |
-|---|---|
-| Method and path | `POST /api/listings/{listingId}/reserve` (auth) |
-| Request | none |
-| Response | `201` with the created `Pickup` (`amount` = fixed price) |
-| Errors | `NOT_FOUND`, `INVALID_MODE` (not a fixed-price listing), `SELLER_CANNOT_CLAIM`, `ALREADY_CLAIMED` |
-
-## placeBid
-
-| | |
-|---|---|
-| Method and path | `POST /api/auctions/{listingId}/bids` (auth) |
-| Request | `{ "amount": 28 }` |
-| Response | `201` with `AuctionState` after the bid |
-| Errors | `NOT_FOUND`, `INVALID_MODE`, `SELLER_CANNOT_BID`, `AUCTION_ENDED`, `BID_TOO_LOW` (`details.minimumBid`), `VALIDATION_ERROR` (not whole dollars) |
-
-```json
-{ "error": { "code": "BID_TOO_LOW", "message": "Bid at least $28.", "details": { "minimumBid": 28 } } }
-```
-
-## getAuctionState
-
-| | |
-|---|---|
-| Method and path | `GET /api/auctions/{listingId}` (auth optional) |
-| Request | none. The client polls this every 2 seconds. |
-| Response | `AuctionState` (below). Closes the auction first if the deadline has passed. |
-| Errors | `NOT_FOUND`, `INVALID_MODE` |
-
-```json
-{
-  "listingId": "listing-vintage-crewneck",
-  "sellerId": "user-sam",
-  "auction": { "listingId": "listing-vintage-crewneck", "startingPrice": 30, "deadline": "2026-12-10T02:00:00.000Z", "currentHighBid": 32, "leaderId": "user-blake", "closed": false },
-  "bids": [{ "id": "bid-1", "auctionId": "listing-vintage-crewneck", "bidderId": "user-blake", "amount": 32, "createdAt": "2026-12-09T20:00:00.000Z" }],
-  "minimumBid": 33,
-  "ended": false,
-  "pickupId": null,
-  "serverTime": "2026-12-09T20:01:00.000Z"
-}
-```
-
-`pickupId` is set only after close, and only for the winner or the seller.
-The client derives Leading / Outbid / Won / Ended from `leaderId`, `ended`,
-and whether the caller has bid.
-
-## closeAuction
-
-| | |
-|---|---|
-| Method and path | `POST /api/auctions/{listingId}/close` (auth) |
-| Request | none |
-| Response | `AuctionState`. Safe to call repeatedly. |
-| Errors | `NOT_FOUND`, `INVALID_MODE`, `AUCTION_NOT_ENDED` |
-
-## listMyPickups
-
-| | |
-|---|---|
-| Method and path | `GET /api/me/pickups` (auth) |
-| Request | none |
-| Response | `PickupDetails[]` (`{ pickup, listing, seller, buyer }`) where the caller is buyer or seller, newest first |
-| Errors | none |
-
-## getPickup
-
-| | |
-|---|---|
-| Method and path | `GET /api/pickups/{pickupId}` (auth) |
-| Request | path `pickupId` |
-| Response | `PickupDetails` |
-| Errors | `NOT_FOUND` (also returned when the caller is not a participant) |
-
-## Schema notes for the database
-
-- `drops(id, name, date nullable, source_url nullable, status, hero_image, details)`
-- `listings(id, drop_id nullable, seller_id, title, description, category, size nullable, condition, mode, price nullable, status, is_demo, pickup_location, pickup_window_start, pickup_window_end, created_at)`
-- `listing_photos(listing_id, url, position)`
-- `auctions(listing_id PK/FK, starting_price, deadline, current_high_bid, leader_id, closed)`
-- `bids(id, auction_id, bidder_id, amount, created_at)`
-- `pickups(id, listing_id UNIQUE, seller_id, buyer_id, location, window_start, window_end, amount, mode, created_at)`
+The old browser marketplace mock and demo user switcher have been removed.
+Listing, auction, and pickup state now comes from FastAPI/PostgreSQL. Photo
+selection initializes a manual listing form; image-based AI drafting is not
+implemented. Price suggestions use saved listing data and return no amount
+until there are enough comparables.

@@ -78,7 +78,7 @@ export default function BidPanel({ listingId, sellerId, userId, initialAuction }
     ? currentBidAmount(state)
     : (auction?.currentHighBid ?? auction?.startingPrice ?? null);
   const hasBids = state ? state.auction.currentHighBid !== null : auction?.currentHighBid != null;
-  const bidCount = state?.bids.length ?? null;
+  const bidCount = state?.bidCount ?? null;
   const announcement = [bidError, state ? statusSentence(state, status, isSeller) : '']
     .filter(Boolean)
     .join(' ');

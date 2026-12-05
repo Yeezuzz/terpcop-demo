@@ -5,7 +5,7 @@ import type {
   Category,
   Condition,
   Listing,
-  ListingDraft,
+  ListingDefaults,
   ListingMode,
   ListingSummary,
   PublishListingInput,
@@ -130,14 +130,14 @@ export function initialValues(): SellFormValues {
   };
 }
 
-// Replaces the item fields with the draft; keeps pricing and pickup choices.
-export function applyDraft(values: SellFormValues, draft: ListingDraft): SellFormValues {
+// Initializes manual item fields after the seller selects a photo.
+export function applyListingDefaults(values: SellFormValues, draft: ListingDefaults): SellFormValues {
   return {
     ...values,
     title: draft.title,
     description: draft.description,
     category: draft.category,
-    dropId: draft.suggestedDropId ?? '',
+    dropId: '',
     size: draft.size ?? '',
     condition: draft.condition,
   };
@@ -216,7 +216,7 @@ export function toPublishInput(
   };
 }
 
-// A fake summary so the review step can show the card buyers will see.
+// A local summary so the review step can show the card buyers will see.
 export function previewSummary(
   values: SellFormValues,
   priceText: string,
@@ -226,6 +226,7 @@ export function previewSummary(
   const price = input.price !== null && Number.isFinite(input.price) ? input.price : null;
   const listing: Listing = {
     id: 'sell-preview',
+    commerceId: null,
     dropId: input.dropId,
     sellerId: 'preview',
     title: input.title || 'Untitled item',
