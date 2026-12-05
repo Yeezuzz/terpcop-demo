@@ -17,7 +17,7 @@ import { ApiError, type ListingDetails } from '../types';
 type LoadResult =
   | { id: string; kind: 'loaded'; details: ListingDetails }
   | { id: string; kind: 'not-found' }
-  | { id: string; kind: 'error' };
+  | { id: string; kind: 'error'; message: string };
 
 const MODE_LABELS = {
   free: 'Free claim',
@@ -44,7 +44,10 @@ export default function ListingPage() {
       .catch((caught: unknown) => {
         if (cancelled) return;
         const notFound = caught instanceof ApiError && caught.code === 'NOT_FOUND';
-        setResult({ id: listingId, kind: notFound ? 'not-found' : 'error' });
+        setResult(notFound ? { id: listingId, kind: 'not-found' } : {
+          id: listingId, kind: 'error',
+          message: caught instanceof Error ? caught.message : 'Check your connection and try again.',
+        });
       });
     return () => {
       cancelled = true;
@@ -81,7 +84,7 @@ export default function ListingPage() {
   if (current.kind === 'error') {
     return (
       <div className="container listing-page">
-        <PageHeader title="Could not load this listing" description="Check your connection and try again." />
+        <PageHeader title="Could not load this listing" description={current.message} />
         <Button
           variant="secondary"
           onClick={() => {
@@ -118,6 +121,7 @@ export default function ListingPage() {
             </li>
             <li className="listing-page-tag">{capitalize(listing.condition)}</li>
             <li className="listing-page-tag">{MODE_LABELS[listing.mode]}</li>
+            {listing.catalogStatus && <li className="listing-page-tag">{listing.catalogStatus}</li>}
             {listing.isDemo && (
               <li>
                 <StatusPill status="demo" label="Demo listing" />
@@ -139,11 +143,11 @@ export default function ListingPage() {
             </div>
             <div>
               <dt>Pickup spot</dt>
-              <dd>{listing.pickupLocation}</dd>
+              <dd>{listing.pickupLocation || 'Shared in the pickup card'}</dd>
             </div>
             <div>
               <dt>Pickup window</dt>
-              <dd>{pickupWindow}</dd>
+              <dd>{listing.pickupWindowStart ? pickupWindow : 'Shared in the pickup card'}</dd>
             </div>
             <div>
               <dt>Size</dt>
@@ -164,7 +168,9 @@ export default function ListingPage() {
         </div>
 
         <div className="listing-page-action">
-          {listing.mode === 'auction' ? (
+          {listing.commerceListingId === null ? (
+            <p className="muted">Live commerce is unavailable for this catalog listing.</p>
+          ) : listing.mode === 'auction' ? (
             <BidPanel
               key={listing.id}
               listingId={listing.id}

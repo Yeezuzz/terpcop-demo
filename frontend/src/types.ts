@@ -36,6 +36,10 @@ export const CATEGORIES = [
   'crewneck',
   'jersey',
   'hat',
+  'electronics',
+  'furniture',
+  'textbooks',
+  'clothing',
   'other',
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -49,6 +53,8 @@ export type ListingStatus = 'draft' | 'active' | 'claimed' | 'reserved' | 'ended
 
 export interface Listing {
   id: string;
+  commerceListingId?: string | null;
+  catalogStatus?: string;
   dropId: string | null;
   sellerId: UserId;
   title: string;
@@ -151,6 +157,8 @@ export interface AuctionState {
   // winner or the seller.
   pickupId: string | null;
   serverTime: string;
+  phase?: 'open' | 'expired' | 'closed';
+  callerStatus?: 'not_bid' | 'leading' | 'outbid' | 'won';
 }
 
 export interface PickupDetails {
@@ -203,6 +211,9 @@ export type ApiErrorCode =
   | 'AUCTION_ENDED'
   | 'AUCTION_NOT_ENDED'
   | 'ALREADY_CLAIMED'
+  | 'AUTH_REQUIRED'
+  | 'FORBIDDEN'
+  | 'UNAVAILABLE'
   | 'DRAFT_FAILED';
 
 export interface ApiErrorDetails {

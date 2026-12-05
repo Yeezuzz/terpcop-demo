@@ -137,6 +137,18 @@ async def list_users(session: CatalogSession):
     return [user_row(row) for row in result.mappings().all()]
 
 
+@app.get("/me")
+async def current_profile(session: CatalogSession, caller: CatalogCaller):
+    try:
+        user_id = await profile_id(session, caller)
+        username = await session.scalar(
+            text('SELECT username FROM public."Users" WHERE id=:id'), {"id": user_id}
+        )
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+    return {"id": user_id, "username": username}
+
+
 @app.post("/users", status_code=201)
 async def create_user(user: UserCreate, session: CatalogSession):
     try:

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getPickup } from '../api/client';
+import { isLiveDemo } from '../api/mode';
 import Button from '../components/Button';
 import { buttonClassName } from '../components/buttonStyles';
 import ListingPhoto from '../components/ListingPhoto';
@@ -81,8 +82,8 @@ export default function PickupDetailPage() {
   }
 
   const backLink = (
-    <Link to="/pickups" className={buttonClassName('secondary')}>
-      My pickups
+    <Link to={isLiveDemo ? '/' : '/pickups'} className={buttonClassName('secondary')}>
+      {isLiveDemo ? 'Browse listings' : 'My pickups'}
     </Link>
   );
 
@@ -121,8 +122,8 @@ export default function PickupDetailPage() {
             <Button variant="secondary" onClick={retry}>
               Try again
             </Button>
-            <Link to="/pickups" className={buttonClassName('ghost')}>
-              My pickups
+            <Link to={isLiveDemo ? '/' : '/pickups'} className={buttonClassName('ghost')}>
+              {isLiveDemo ? 'Browse listings' : 'My pickups'}
             </Link>
           </div>
         </div>
@@ -200,9 +201,9 @@ export default function PickupDetailPage() {
             <Link to={`/listings/${listing.id}`} className={buttonClassName('secondary')}>
               View listing
             </Link>
-            <Link to="/pickups" className={buttonClassName('ghost')}>
+            {!isLiveDemo && <Link to="/pickups" className={buttonClassName('ghost')}>
               All my pickups
-            </Link>
+            </Link>}
           </div>
         </div>
       </article>

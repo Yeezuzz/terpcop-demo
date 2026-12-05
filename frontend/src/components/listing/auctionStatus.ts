@@ -6,6 +6,11 @@ export type ViewerStatus = 'leading' | 'outbid' | 'won' | 'ended';
 // Leading / Outbid / Won / Ended for the acting user, or null when they have
 // not bid on a running auction.
 export function viewerStatus(state: AuctionState, userId: UserId): ViewerStatus | null {
+  if (state.phase) {
+    if (state.phase === 'expired') return null;
+    if (state.phase === 'closed') return state.callerStatus === 'won' ? 'won' : 'ended';
+    return state.callerStatus === 'leading' || state.callerStatus === 'outbid' ? state.callerStatus : null;
+  }
   const isLeader = state.auction.leaderId === userId;
   if (state.ended) return isLeader ? 'won' : 'ended';
   if (isLeader) return 'leading';
@@ -25,6 +30,7 @@ export function statusSentence(
   isSeller: boolean,
 ): string {
   const high = state.auction.currentHighBid;
+  if (state.phase === 'expired') return 'Bidding has closed. Finalization is available.';
   if (isSeller) {
     if (!state.ended) return high === null ? '' : `Current bid ${formatMoney(high)}.`;
     return high === null

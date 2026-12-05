@@ -67,6 +67,7 @@ export const FIELD_ORDER: FieldName[] = [
 ];
 
 export const DURATION_OPTIONS = [
+  { minutes: 1, label: '1 minute (rehearsal)' },
   { minutes: 2, label: '2 minutes (demo)' },
   { minutes: 60, label: '1 hour' },
   { minutes: 1440, label: '1 day' },
@@ -145,7 +146,7 @@ export function applyDraft(values: SellFormValues, draft: ListingDraft): SellFor
 
 // Hats and "other" items may have no size; clothing needs one.
 export function sizeRequired(category: Category): boolean {
-  return category !== 'hat' && category !== 'other';
+  return !['hat', 'other', 'electronics', 'furniture', 'textbooks'].includes(category);
 }
 
 // Whole dollars only. Returns null for empty or malformed text.

@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useId, useState, type ChangeEvent, type FormEvent } from 'react';
-import { placeBid } from '../../api/client';
+import { closeAuction, placeBid } from '../../api/client';
+import { isLiveDemo } from '../../api/mode';
 import { formatMoney } from '../../format';
 import { useAuctionState } from '../../hooks/useAuctionState';
 import { ApiError, type Auction, type UserId } from '../../types';
@@ -18,10 +19,9 @@ interface BidPanelProps {
   initialAuction: Auction | null;
 }
 
-// Whole dollars only; a leading "$" is allowed.
 function parseAmount(text: string): number | null {
   const cleaned = text.trim().replace(/^\$/, '').trim();
-  if (!/^\d+$/.test(cleaned)) return null;
+  if (!(isLiveDemo ? /^\d+(\.\d{1,2})?$/ : /^\d+$/).test(cleaned)) return null;
   return Number(cleaned);
 }
 
@@ -37,7 +37,7 @@ function bidErrorMessage(error: unknown): string {
     case 'VALIDATION_ERROR':
       return error.message || 'Bid in whole dollars.';
     default:
-      return 'Could not place your bid. Try again.';
+      return error.message || 'Could not place your bid. Try again.';
   }
 }
 
@@ -55,6 +55,8 @@ export default function BidPanel({ listingId, sellerId, userId, initialAuction }
   const [seenMinimum, setSeenMinimum] = useState<number | null>(null);
   const [bidError, setBidError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [finalizing, setFinalizing] = useState(false);
+  const [finalizeError, setFinalizeError] = useState<string | null>(null);
 
   const isSeller = sellerId === userId;
   const minimumBid = state?.minimumBid ?? null;
@@ -73,12 +75,14 @@ export default function BidPanel({ listingId, sellerId, userId, initialAuction }
 
   const status = state ? viewerStatus(state, userId) : null;
   const ended = state?.ended ?? false;
+  const awaitingFinalization = state?.phase === 'expired';
+  const sold = state?.phase === 'closed' && state.auction.currentHighBid !== null;
   const auction = state?.auction ?? initialAuction;
   const shownBid = state
     ? currentBidAmount(state)
     : (auction?.currentHighBid ?? auction?.startingPrice ?? null);
   const hasBids = state ? state.auction.currentHighBid !== null : auction?.currentHighBid != null;
-  const bidCount = state?.bids.length ?? null;
+  const bidCount = state?.phase ? null : state?.bids.length ?? null;
   const announcement = [bidError, state ? statusSentence(state, status, isSeller) : '']
     .filter(Boolean)
     .join(' ');
@@ -104,7 +108,8 @@ export default function BidPanel({ listingId, sellerId, userId, initialAuction }
     const amount = parseAmount(amountText);
     if (amount === null) {
       setBidError(
-        amountText.trim() === '' ? 'Enter a bid in whole dollars.' : 'Use whole dollars, like 35.',
+        isLiveDemo ? 'Enter a dollar amount with up to two decimal places.'
+          : amountText.trim() === '' ? 'Enter a bid in whole dollars.' : 'Use whole dollars, like 35.',
       );
       return;
     }
@@ -128,6 +133,19 @@ export default function BidPanel({ listingId, sellerId, userId, initialAuction }
       refresh();
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleFinalize() {
+    setFinalizing(true);
+    setFinalizeError(null);
+    try {
+      applyState(await closeAuction(listingId));
+    } catch (caught) {
+      setFinalizeError(caught instanceof Error ? caught.message : 'Could not finalize the auction.');
+      refresh();
+    } finally {
+      setFinalizing(false);
     }
   }
 
@@ -157,14 +175,14 @@ export default function BidPanel({ listingId, sellerId, userId, initialAuction }
           <AnimatePresence mode="wait" initial={false}>
             {status && (
               <motion.span key={status} className="bid-panel-pill" {...fade}>
-                <StatusPill status={status} />
+                <StatusPill status={status} label={sold && status === 'ended' ? 'Sold' : undefined} />
               </motion.span>
             )}
           </AnimatePresence>
           {auction && !ended && (
             <Countdown deadline={auction.deadline} onEnd={refresh} className="bid-panel-countdown" />
           )}
-          {ended && !status && <StatusPill status="ended" />}
+          {ended && !status && <StatusPill status="ended" label={awaitingFinalization ? 'Awaiting finalization' : undefined} />}
         </div>
       </div>
 
@@ -180,13 +198,25 @@ export default function BidPanel({ listingId, sellerId, userId, initialAuction }
         </p>
       )}
 
-      {!state && (
+      {pollError ? (
+        <p className="field-error" role="alert">{pollError.message}</p>
+      ) : !state && (
         <p className="bid-panel-meta muted">
-          {pollError ? 'Could not load bids. Retrying…' : 'Loading bids…'}
+          Loading bids…
         </p>
       )}
 
-      {state && isSeller && (
+      {awaitingFinalization && (
+        <div className="bid-panel-note">
+          <p>Bidding has ended. Finalize to confirm the result.</p>
+          <Button onClick={handleFinalize} loading={finalizing} loadingLabel="Finalizing…">
+            Finalize auction
+          </Button>
+          {finalizeError && <p role="alert" className="field-error">{finalizeError}</p>}
+        </div>
+      )}
+
+      {state && isSeller && !awaitingFinalization && (
         <div className="bid-panel-note">
           <p>
             <strong>You're the seller.</strong>{' '}
@@ -200,7 +230,7 @@ export default function BidPanel({ listingId, sellerId, userId, initialAuction }
         </div>
       )}
 
-      {state && !isSeller && ended && (
+      {state && !isSeller && ended && !awaitingFinalization && (
         <div className="bid-panel-note">
           {status === 'won' ? (
             <p>
@@ -223,7 +253,7 @@ export default function BidPanel({ listingId, sellerId, userId, initialAuction }
           <div className="bid-panel-row">
             <div className="bid-panel-field">
               <label htmlFor={inputId} className="field-label">
-                Your bid (whole dollars)
+                {isLiveDemo ? 'Your bid' : 'Your bid (whole dollars)'}
               </label>
               <div className="bid-panel-input-wrap">
                 <span className="bid-panel-currency" aria-hidden="true">
@@ -233,8 +263,7 @@ export default function BidPanel({ listingId, sellerId, userId, initialAuction }
                   id={inputId}
                   className="input bid-panel-input"
                   type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
+                  inputMode={isLiveDemo ? 'decimal' : 'numeric'}
                   autoComplete="off"
                   value={amountText}
                   onChange={handleChange}

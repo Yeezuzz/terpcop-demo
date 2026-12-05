@@ -94,6 +94,20 @@ def draft():
     }
 
 
+def test_current_profile_uses_the_verified_session(catalog):
+    client, _, seller, buyer, unlinked, (seller_id, buyer_id) = catalog
+    assert client.get("/me").status_code == 401
+    assert client.get("/me", headers=headers(unlinked)).status_code == 403
+    assert client.get("/me", headers=headers(seller)).json() == {
+        "id": seller_id,
+        "username": str(seller),
+    }
+    assert client.get("/me", headers=headers(buyer)).json() == {
+        "id": buyer_id,
+        "username": str(buyer),
+    }
+
+
 def test_publish_identity_lookup_and_frozen_terms(catalog):
     client, admin, seller, other, unlinked, (seller_id, other_id) = catalog
     body = draft()

@@ -2,8 +2,10 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router-dom';
 import './App.css';
 import { resetDemoData } from './api/client';
+import { isLiveDemo } from './api/mode';
 import UserSwitcher from './components/UserSwitcher';
-import { useCurrentUser } from './session';
+import DemoSignIn from './pages/DemoSignIn';
+import { signOutDemo, useCurrentUser } from './session';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const DropPage = lazy(() => import('./pages/DropPage'));
@@ -35,7 +37,7 @@ function DbStatusDot() {
   const label = {
     checking: 'Checking backend…',
     connected: 'Backend connected',
-    offline: 'Backend offline (demo uses mock data)',
+    offline: 'Backend offline',
   }[status];
 
   return (
@@ -55,12 +57,12 @@ function Footer() {
   return (
     <footer className="site-footer">
       <div className="container site-footer__inner">
-        <p className="muted">Demo data. Payment happens in person at pickup.</p>
+        <p className="muted">{isLiveDemo ? 'Live local demo' : 'Mock demo data'} · Payment happens in person at pickup.</p>
         <div className="site-footer__tools">
           <DbStatusDot />
-          <button type="button" className="btn btn--ghost site-footer__reset" onClick={handleReset}>
+          {!isLiveDemo && <button type="button" className="btn btn--ghost site-footer__reset" onClick={handleReset}>
             Reset demo data
-          </button>
+          </button>}
         </div>
       </div>
     </footer>
@@ -68,6 +70,7 @@ function Footer() {
 }
 
 function TopBar() {
+  const user = useCurrentUser();
   const navClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'top-bar__link top-bar__link--active' : 'top-bar__link';
 
@@ -84,11 +87,15 @@ function TopBar() {
           <NavLink to="/sell" className={navClass}>
             Sell
           </NavLink>
-          <NavLink to="/pickups" className={navClass}>
+          {!isLiveDemo && <NavLink to="/pickups" className={navClass}>
             My pickups
-          </NavLink>
+          </NavLink>}
         </nav>
-        <UserSwitcher />
+        {isLiveDemo ? (
+          user.id !== 'signed-out' && <button type="button" className="btn btn--ghost" onClick={signOutDemo}>
+            Sign out ({user.name})
+          </button>
+        ) : <UserSwitcher />}
       </div>
     </header>
   );
@@ -96,6 +103,9 @@ function TopBar() {
 
 function AppRoutes() {
   const user = useCurrentUser();
+  if (isLiveDemo && user.id === 'signed-out') {
+    return <main id="main" className="site-main"><DemoSignIn /></main>;
+  }
   // Keyed by the acting user so switching accounts remounts the page and
   // reloads its data.
   return (
