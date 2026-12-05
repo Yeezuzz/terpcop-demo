@@ -1,0 +1,232 @@
+// Domain types for TerpCop. They mirror the planned database schema so the
+// mock API in src/api/mock.ts can be swapped for FastAPI routes later.
+
+export type UserId = string;
+
+export interface Profile {
+  id: UserId;
+  name: string;
+  // Short role label used by the demo account switcher, e.g. "Seller".
+  roleLabel: string;
+}
+
+export type DropStatus = 'upcoming' | 'past';
+
+export interface Drop {
+  id: string;
+  name: string;
+  // ISO date (YYYY-MM-DD) when known, otherwise the literal string 'TBD'.
+  date: string;
+  sourceUrl: string | null;
+  status: DropStatus;
+  heroImage: string | null;
+  // Optional short line shown on the drop banner, e.g. "Gates open 7:00 p.m."
+  details: string | null;
+  // True for seed drops that still need a real source.
+  isPlaceholder: boolean;
+}
+
+export const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
+export type Size = (typeof SIZES)[number];
+
+export const CATEGORIES = [
+  't-shirt',
+  'long-sleeve',
+  'hoodie',
+  'crewneck',
+  'jersey',
+  'hat',
+  'other',
+] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+export const CONDITIONS = ['new', 'like new', 'good', 'fair'] as const;
+export type Condition = (typeof CONDITIONS)[number];
+
+export type ListingMode = 'free' | 'fixed' | 'auction';
+
+export type ListingStatus = 'draft' | 'active' | 'claimed' | 'reserved' | 'ended';
+
+export interface Listing {
+  id: string;
+  dropId: string | null;
+  sellerId: UserId;
+  title: string;
+  description: string;
+  category: Category;
+  size: Size | null;
+  condition: Condition;
+  mode: ListingMode;
+  // Whole dollars. null for free listings; the fixed price for 'fixed';
+  // the starting price for 'auction'.
+  price: number | null;
+  status: ListingStatus;
+  isDemo: boolean;
+  // Image URLs (data URLs in the mock). Empty means "use a placeholder".
+  photos: string[];
+  pickupLocation: string;
+  pickupWindowStart: string;
+  pickupWindowEnd: string;
+  createdAt: string;
+}
+
+export interface Auction {
+  listingId: string;
+  startingPrice: number;
+  // ISO date-time string.
+  deadline: string;
+  currentHighBid: number | null;
+  leaderId: UserId | null;
+  closed: boolean;
+}
+
+export interface Bid {
+  id: string;
+  // Auctions are keyed by listing, so auctionId equals the listing id.
+  auctionId: string;
+  bidderId: UserId;
+  amount: number;
+  createdAt: string;
+}
+
+export interface Pickup {
+  id: string;
+  // Unique: a listing can never have two pickups.
+  listingId: string;
+  sellerId: UserId;
+  buyerId: UserId;
+  location: string;
+  windowStart: string;
+  windowEnd: string;
+  // Amount paid in person at pickup. null for free claims.
+  amount: number | null;
+  mode: ListingMode;
+  createdAt: string;
+}
+
+// AI-drafted listing fields returned by draftFromPhoto.
+export interface ListingDraft {
+  title: string;
+  description: string;
+  category: Category;
+  size: Size | null;
+  condition: Condition;
+  suggestedDropId: string | null;
+  // 'live' when the AI produced the draft; 'saved' when the fallback was used.
+  source: 'live' | 'saved';
+}
+
+export interface PriceSuggestion {
+  amount: number | null;
+  sampleCount: number;
+  sampleListingIds: string[];
+}
+
+// ---- Shapes returned by api/client.ts ----
+
+export interface ListingSummary {
+  listing: Listing;
+  auction: Auction | null;
+}
+
+export interface ListingDetails {
+  listing: Listing;
+  auction: Auction | null;
+  drop: Drop | null;
+  seller: Profile;
+  // Set only when a pickup exists AND the acting user is one of its participants.
+  pickupId: string | null;
+}
+
+export interface AuctionState {
+  listingId: string;
+  sellerId: UserId;
+  auction: Auction;
+  // Newest first.
+  bids: Bid[];
+  // The smallest amount the next bid may be.
+  minimumBid: number;
+  ended: boolean;
+  // Set only when the auction closed with a winner AND the acting user is the
+  // winner or the seller.
+  pickupId: string | null;
+  serverTime: string;
+}
+
+export interface PickupDetails {
+  pickup: Pickup;
+  listing: Listing;
+  seller: Profile;
+  buyer: Profile;
+}
+
+export interface ListListingsParams {
+  dropId?: string;
+  q?: string;
+  size?: Size;
+  // Default false: only 'active' listings are returned.
+  includeInactive?: boolean;
+  limit?: number;
+}
+
+export interface PriceSuggestionParams {
+  category: Category;
+  dropId?: string | null;
+  size?: Size | null;
+}
+
+export interface PublishListingInput {
+  title: string;
+  description: string;
+  category: Category;
+  size: Size | null;
+  condition: Condition;
+  dropId: string | null;
+  mode: ListingMode;
+  // Required for 'fixed' and 'auction'; ignored for 'free'.
+  price: number | null;
+  // Required for 'auction'.
+  durationMinutes: number | null;
+  photos: string[];
+  pickupLocation: string;
+  pickupWindowStart: string;
+  pickupWindowEnd: string;
+}
+
+export type ApiErrorCode =
+  | 'NOT_FOUND'
+  | 'VALIDATION_ERROR'
+  | 'INVALID_MODE'
+  | 'BID_TOO_LOW'
+  | 'SELLER_CANNOT_BID'
+  | 'SELLER_CANNOT_CLAIM'
+  | 'AUCTION_ENDED'
+  | 'AUCTION_NOT_ENDED'
+  | 'ALREADY_CLAIMED'
+  | 'DRAFT_FAILED';
+
+export interface ApiErrorDetails {
+  // Present on BID_TOO_LOW.
+  minimumBid?: number;
+  // Present on VALIDATION_ERROR: field name -> message.
+  fields?: Record<string, string>;
+}
+
+export class ApiError extends Error {
+  code: ApiErrorCode;
+  details: ApiErrorDetails;
+
+  constructor(code: ApiErrorCode, message: string, details: ApiErrorDetails = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export const PICKUP_SPOTS = [
+  'Stamp Student Union',
+  'McKeldin Library front steps',
+  'Eppley Recreation Center lobby',
+  'Xfinity Center main entrance',
+] as const;

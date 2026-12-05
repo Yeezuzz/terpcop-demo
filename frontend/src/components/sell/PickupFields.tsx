@@ -1,0 +1,82 @@
+import { formatWindow } from '../../format';
+import SellField from './SellField';
+import {
+  PICKUP_SPOTS,
+  parseLocalInput,
+  type FieldErrors,
+  type SellFormValues,
+} from './sellForm';
+
+interface PickupFieldsProps {
+  values: SellFormValues;
+  errors: FieldErrors;
+  onChange: (patch: Partial<SellFormValues>) => void;
+}
+
+// Public campus pickup spot and a time window.
+export default function PickupFields({ values, errors, onChange }: PickupFieldsProps) {
+  const start = parseLocalInput(values.pickupWindowStart);
+  const end = parseLocalInput(values.pickupWindowEnd);
+  const windowText =
+    start && end && end > start ? formatWindow(start.toISOString(), end.toISOString()) : null;
+
+  return (
+    <div className="sell-fields">
+      <SellField
+        name="pickupLocation"
+        label="Pickup spot"
+        error={errors.pickupLocation}
+        hint="Public campus spots only. Payment happens in person at pickup."
+      >
+        {(control) => (
+          <select
+            {...control}
+            className="select"
+            value={values.pickupLocation}
+            required
+            onChange={(event) => onChange({ pickupLocation: event.target.value })}
+          >
+            <option value="">Pick a spot</option>
+            {PICKUP_SPOTS.map((spot) => (
+              <option key={spot} value={spot}>
+                {spot}
+              </option>
+            ))}
+          </select>
+        )}
+      </SellField>
+
+      <fieldset className="sell-fieldset">
+        <legend className="field-label">Pickup window</legend>
+        <div className="sell-grid sell-grid--two">
+          <SellField name="pickupWindowStart" label="Starts" error={errors.pickupWindowStart}>
+            {(control) => (
+              <input
+                {...control}
+                className="input"
+                type="datetime-local"
+                required
+                value={values.pickupWindowStart}
+                onChange={(event) => onChange({ pickupWindowStart: event.target.value })}
+              />
+            )}
+          </SellField>
+          <SellField name="pickupWindowEnd" label="Ends" error={errors.pickupWindowEnd}>
+            {(control) => (
+              <input
+                {...control}
+                className="input"
+                type="datetime-local"
+                required
+                min={values.pickupWindowStart || undefined}
+                value={values.pickupWindowEnd}
+                onChange={(event) => onChange({ pickupWindowEnd: event.target.value })}
+              />
+            )}
+          </SellField>
+        </div>
+        {windowText && <p className="field-hint">Buyers will see: {windowText}</p>}
+      </fieldset>
+    </div>
+  );
+}
