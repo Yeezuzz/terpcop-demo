@@ -10,3 +10,8 @@ dependencies = [
     "asyncpg>=0.29.0",
     "psycopg[binary]>=3.3.9",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+]
