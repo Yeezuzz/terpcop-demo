@@ -10,7 +10,7 @@ def test_preflight_data_is_clean_and_legacy_rows_are_preserved():
         conn = await connect_staging_admin()
         try:
             findings = await conn.fetchrow(
-                '''
+                """
                 SELECT
                     (SELECT count(*) FROM public."DirectOffers"
                      WHERE listing_id IS NULL OR buyer_id IS NULL
@@ -33,7 +33,7 @@ def test_preflight_data_is_clean_and_legacy_rows_are_preserved():
                      WHERE auth_user_id IS NULL) AS unmapped_legacy_users,
                     (SELECT count(*) FROM public."DirectOffers"
                      WHERE status = 'Cancelled') AS cancelled_legacy_offers
-                '''
+                """
             )
             assert findings["invalid_offers"] == 0
             assert findings["invalid_listings"] == 0
