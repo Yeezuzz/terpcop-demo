@@ -1,5 +1,6 @@
 """Catalog API tests against a marked, migrated disposable Supabase database."""
 
+import json
 import os
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
@@ -205,3 +206,134 @@ def test_publish_rolls_back_if_auction_insert_fails(catalog):
                     "DROP TRIGGER test_reject_auction ON commerce.auctions; DROP FUNCTION commerce.test_reject_auction()"
                 )
             )
+
+
+def test_legacy_offers_cannot_write_to_linked_listings(catalog):
+    client, admin, seller, buyer, _, (seller_id, buyer_id) = catalog
+    with admin.begin() as c:
+        legacy_id = c.scalar(
+            text("""INSERT INTO public."Listings"
+            (seller_id,title,category,condition,selling_type,asking_price)
+            VALUES (:seller,'Used desk','Furniture','Good','DIRECT',20) RETURNING id"""),
+            {"seller": seller_id},
+        )
+    path = f"/listings/{legacy_id}/offers"
+    assert client.post(path, json={"offered_price": "15.25"}).status_code == 401
+    assert (
+        client.post(
+            path,
+            headers=headers(buyer),
+            json={"offered_price": "15.25", "buyer_id": seller_id},
+        ).status_code
+        == 403
+    )
+    response = client.post(
+        path, headers=headers(buyer), json={"offered_price": "15.25"}
+    )
+    assert response.status_code == 201, response.text
+    offer = response.json()
+    assert offer["buyer_id"] == buyer_id and offer["status"] == "Pending"
+    assert (
+        client.post(
+            path, headers=headers(buyer), json={"offered_price": 16}
+        ).status_code
+        == 409
+    )
+    assert client.get(path, headers=headers(seller)).json() == [offer]
+    assert client.get(f"/users/{buyer_id}/offers", headers=headers(buyer)).json() == [
+        offer
+    ]
+    assert (
+        client.get(f"/users/{buyer_id}/offers", headers=headers(seller)).status_code
+        == 403
+    )
+    offer_path = f"/directOffers/{offer['id']}"
+    assert client.get(offer_path, headers=headers(seller)).json() == offer
+    assert (
+        client.patch(
+            offer_path, headers=headers(seller), json={"offered_price": 16}
+        ).status_code
+        == 404
+    )
+    updated = client.patch(
+        offer_path, headers=headers(buyer), json={"offered_price": 16}
+    )
+    assert updated.status_code == 200 and updated.json()["offered_price"] == 16
+    assert updated.json()["status"] == "Pending"
+    assert (
+        client.patch(
+            offer_path,
+            headers=headers(buyer),
+            json={"offered_price": 16, "status": "Accepted"},
+        ).status_code
+        == 422
+    )
+
+    for mode, kind, price in (
+        ("fixed", "paid", "20"),
+        ("auction", "paid", "10"),
+        ("claim", "giveaway", "0"),
+    ):
+        listing = draft()
+        listing.update(sale_mode=mode, classification=kind, asking_price=price)
+        if mode != "auction":
+            listing.pop("auction_deadline")
+        published = client.post("/listings", headers=headers(seller), json=listing)
+        assert published.status_code == 201, published.text
+        linked_id = published.json()["id"]
+        assert (
+            client.post(
+                f"/listings/{linked_id}/offers",
+                headers=headers(buyer),
+                json={"offered_price": 10},
+            ).status_code
+            == 409
+        )
+        assert client.get(f"/listings/{linked_id}").json()["status"] == "Available"
+        if mode == "fixed":
+            fixed_id = linked_id
+
+    claims = {"claims": json.dumps({"sub": str(buyer)})}
+    role = create_engine(os.environ["CATALOG_TEST_DATABASE_URL"])
+    try:
+        with (
+            pytest.raises(DatabaseError, match="row-level security"),
+            role.begin() as c,
+        ):
+            c.execute(
+                text("SELECT set_config('request.jwt.claims',:claims,true)"), claims
+            )
+            c.execute(
+                text("""INSERT INTO public."DirectOffers" (listing_id,buyer_id,offered_price,status)
+                VALUES (:listing,:buyer,12,'Pending')"""),
+                {"listing": fixed_id, "buyer": buyer_id},
+            )
+        with admin.begin() as c:
+            historical = c.scalar(
+                text("""INSERT INTO public."DirectOffers" (listing_id,buyer_id,offered_price,status)
+                VALUES (:listing,:buyer,10,'Pending') RETURNING id"""),
+                {"listing": fixed_id, "buyer": buyer_id},
+            )
+        assert (
+            client.patch(
+                f"/directOffers/{historical}",
+                headers=headers(buyer),
+                json={"offered_price": 16},
+            ).status_code
+            == 404
+        )
+        with role.begin() as c:
+            c.execute(
+                text("SELECT set_config('request.jwt.claims',:claims,true)"), claims
+            )
+            assert (
+                c.execute(
+                    text(
+                        'UPDATE public."DirectOffers" SET offered_price=16 WHERE id=:id'
+                    ),
+                    {"id": historical},
+                ).rowcount
+                == 0
+            )
+    finally:
+        role.dispose()

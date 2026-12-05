@@ -1,6 +1,7 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from decimal import Decimal
 from functools import lru_cache
 from typing import Annotated, NoReturn
 from uuid import UUID
@@ -16,9 +17,10 @@ from catalog_commerce import (
     ListingCreate,
     catalog_listing,
     edit_listing,
+    profile_id,
     publish,
 )
-from commerce import Commerce, authenticate
+from commerce import Commerce, authenticate, fail
 from commerce import engine as commerce_engine
 from database import dispose_engine, get_session
 
@@ -79,6 +81,16 @@ class ListingUpdate(BaseModel):
     selling_type: str | None = None
     asking_price: float | None = Field(default=None, ge=0)
     status: str | None = None
+
+
+class DirectOfferUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    offered_price: Decimal = Field(gt=0)
+
+
+class DirectOfferCreate(DirectOfferUpdate):
+    buyer_id: int | None = None
 
 
 def catalog_caller(authorization: str | None = Header(default=None)) -> UUID:
@@ -309,14 +321,136 @@ async def update_listing(
 
 
 @app.get("/directOffers")
-async def list_direct_offers(session: CatalogSession):
+async def list_direct_offers(session: CatalogSession, caller: CatalogCaller):
     try:
+        await profile_id(session, caller)
         result = await session.execute(
             text('SELECT * FROM public."DirectOffers" ORDER BY id')
         )
     except SQLAlchemyError as exc:
         raise_database_error(exc)
     return [dict(row) for row in result.mappings().all()]
+
+
+@app.post("/listings/{listing_id}/offers", status_code=201)
+async def create_direct_offer(
+    listing_id: int,
+    offer: DirectOfferCreate,
+    session: CatalogSession,
+    caller: CatalogCaller,
+):
+    try:
+        async with session.begin():
+            buyer_id = await profile_id(session, caller)
+            if offer.buyer_id is not None and offer.buyer_id != buyer_id:
+                fail(403, "buyer_id does not match your marketplace profile")
+            listing = await catalog_listing(session, listing_id)
+            if listing["seller_id"] == buyer_id:
+                fail(403, "Sellers cannot make offers on their own listings")
+            if (
+                listing["commerce_listing_id"] is not None
+                or listing["selling_type"] != "DIRECT"
+                or listing["status"] != "Available"
+            ):
+                fail(409, "Direct offers require an available legacy DIRECT listing")
+            result = await session.execute(
+                text("""INSERT INTO public."DirectOffers" (listing_id,buyer_id,offered_price,status)
+                    VALUES (:listing_id,:buyer_id,CAST(:price AS numeric),'Pending') RETURNING *"""),
+                {
+                    "listing_id": listing_id,
+                    "buyer_id": buyer_id,
+                    "price": offer.offered_price,
+                },
+            )
+            return dict(result.mappings().one())
+    except IntegrityError as exc:
+        if getattr(exc.orig, "sqlstate", None) == "23505":
+            raise HTTPException(
+                409, "Buyer already has an active offer for this listing"
+            ) from exc
+        raise HTTPException(400, "Offer references or values are invalid") from exc
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+
+
+@app.get("/listings/{listing_id}/offers")
+async def list_listing_offers(
+    listing_id: int, session: CatalogSession, caller: CatalogCaller
+):
+    try:
+        await profile_id(session, caller)
+        result = await session.execute(
+            text(
+                'SELECT * FROM public."DirectOffers" WHERE listing_id=:id ORDER BY created_at DESC,id DESC'
+            ),
+            {"id": listing_id},
+        )
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+    return [dict(row) for row in result.mappings()]
+
+
+@app.get("/users/{user_id}/offers")
+async def list_user_offers(
+    user_id: int, session: CatalogSession, caller: CatalogCaller
+):
+    try:
+        if await profile_id(session, caller) != user_id:
+            fail(403, "Only the buyer can list offers by buyer profile")
+        result = await session.execute(
+            text(
+                'SELECT * FROM public."DirectOffers" WHERE buyer_id=:id ORDER BY created_at DESC,id DESC'
+            ),
+            {"id": user_id},
+        )
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+    return [dict(row) for row in result.mappings()]
+
+
+@app.get("/directOffers/{offer_id}")
+async def get_direct_offer(
+    offer_id: int, session: CatalogSession, caller: CatalogCaller
+):
+    try:
+        await profile_id(session, caller)
+        result = await session.execute(
+            text('SELECT * FROM public."DirectOffers" WHERE id=:id'), {"id": offer_id}
+        )
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+    row = result.mappings().first()
+    if row is None:
+        fail(404, "Offer not found")
+    return dict(row)
+
+
+@app.patch("/directOffers/{offer_id}")
+async def update_direct_offer(
+    offer_id: int,
+    offer: DirectOfferUpdate,
+    session: CatalogSession,
+    caller: CatalogCaller,
+):
+    try:
+        async with session.begin():
+            buyer_id = await profile_id(session, caller)
+            result = await session.execute(
+                text("""UPDATE public."DirectOffers" AS o SET offered_price=CAST(:price AS numeric),updated_at=now()
+                    FROM public."Listings" AS l
+                    WHERE o.id=:id AND o.buyer_id=:buyer AND o.status='Pending' AND l.id=o.listing_id
+                      AND l.commerce_listing_id IS NULL AND l.status='Available' AND l.selling_type='DIRECT'
+                    RETURNING o.*"""),
+                {"id": offer_id, "buyer": buyer_id, "price": offer.offered_price},
+            )
+            row = result.mappings().first()
+            if row is None:
+                fail(404, "Editable offer not found")
+            return dict(row)
+    except IntegrityError as exc:
+        raise HTTPException(400, "Offer value is invalid") from exc
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
 
 
 @lru_cache
