@@ -2,7 +2,7 @@ import logging
 from contextlib import asynccontextmanager
 from typing import AsyncIterator, NoReturn
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
@@ -50,6 +50,30 @@ class UserUpdate(BaseModel):
 
     username: str | None = None
     email: str | None = None
+
+
+class ListingCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    seller_id: int
+    title: str
+    description: str | None = None
+    category: str
+    condition: str
+    selling_type: str
+    asking_price: float = Field(ge=0)
+
+
+class ListingUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = None
+    description: str | None = None
+    category: str | None = None
+    condition: str | None = None
+    selling_type: str | None = None
+    asking_price: float | None = Field(default=None, ge=0)
+    status: str | None = None
 
 
 def user_row(row) -> dict:
@@ -167,17 +191,132 @@ async def update_user(
     return user_row(row)
 
 @app.get("/listings")
-async def list_users(session: AsyncSession = Depends(get_session)):
+async def list_listings(
+    q: str | None = None,
+    category: str | None = None,
+    condition: str | None = None,
+    selling_type: str | None = None,
+    status: str | None = None,
+    seller_id: int | None = None,
+    session: AsyncSession = Depends(get_session),
+):
+    filters = []
+    params = {}
+    for field, value in (
+        ("category", category),
+        ("condition", condition),
+        ("selling_type", selling_type),
+        ("status", status),
+        ("seller_id", seller_id),
+    ):
+        if value is not None:
+            filters.append(f"{field} = :{field}")
+            params[field] = value
+    if q:
+        filters.append("(title ILIKE :q OR description ILIKE :q)")
+        params["q"] = f"%{q}%"
+    where_clause = f"WHERE {' AND '.join(filters)}" if filters else ""
     try:
         result = await session.execute(
             text(
-                'SELECT * '
-                'FROM public."Listings" ORDER BY id'
-            )
+                'SELECT * FROM public."Listings" '
+                f'{where_clause} ORDER BY created_at DESC, id DESC'
+            ),
+            params,
         )
     except SQLAlchemyError as exc:
         raise_database_error(exc)
     return [dict(row) for row in result.mappings().all()]
+
+
+@app.get("/users/{user_id}/listings")
+async def list_user_listings(user_id: int, session: AsyncSession = Depends(get_session)):
+    try:
+        result = await session.execute(
+            text(
+                'SELECT * FROM public."Listings" WHERE seller_id = :user_id '
+                'ORDER BY created_at DESC, id DESC'
+            ),
+            {"user_id": user_id},
+        )
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+    return [dict(row) for row in result.mappings().all()]
+
+
+@app.post("/listings", status_code=201)
+async def create_listing(
+    listing: ListingCreate,
+    session: AsyncSession = Depends(get_session),
+):
+    values = listing.model_dump()
+    values["status"] = "Available"
+    columns = ", ".join(values)
+    parameters = ", ".join(f":{column}" for column in values)
+    try:
+        result = await session.execute(
+            text(
+                f'INSERT INTO public."Listings" ({columns}) '
+                f'VALUES ({parameters}) RETURNING *'
+            ),
+            values,
+        )
+        row = result.mappings().one()
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=400, detail="Listing references or values are invalid") from exc
+    except SQLAlchemyError as exc:
+        await session.rollback()
+        raise_database_error(exc)
+    return dict(row)
+
+
+@app.get("/listings/{listing_id}")
+async def get_listing(listing_id: int, session: AsyncSession = Depends(get_session)):
+    try:
+        result = await session.execute(
+            text('SELECT * FROM public."Listings" WHERE id = :listing_id'),
+            {"listing_id": listing_id},
+        )
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+    row = result.mappings().first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Listing not found")
+    return dict(row)
+
+
+@app.patch("/listings/{listing_id}")
+async def update_listing(
+    listing_id: int,
+    listing: ListingUpdate,
+    session: AsyncSession = Depends(get_session),
+):
+    updates = listing.model_dump(exclude_unset=True)
+    if not updates:
+        raise HTTPException(status_code=400, detail="Provide at least one field to update")
+    assignments = ", ".join(f"{field} = :{field}" for field in updates)
+    try:
+        result = await session.execute(
+            text(
+                f'UPDATE public."Listings" SET {assignments} WHERE id = :listing_id '
+                'RETURNING *'
+            ),
+            {**updates, "listing_id": listing_id},
+        )
+        row = result.mappings().first()
+        if row is None:
+            await session.rollback()
+            raise HTTPException(status_code=404, detail="Listing not found")
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=400, detail="Listing values are invalid") from exc
+    except SQLAlchemyError as exc:
+        await session.rollback()
+        raise_database_error(exc)
+    return dict(row)
 
 @app.get("/directOffers")
 async def list_users(session: AsyncSession = Depends(get_session)):
