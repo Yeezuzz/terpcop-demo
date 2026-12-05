@@ -54,6 +54,43 @@ def test_marketplace_role_is_restricted_and_public_profiles_omit_email():
             )
             assert rls_tables == 3
 
+            delete_privileges = await conn.fetchval(
+                """
+                SELECT has_table_privilege(current_user, 'public.\"Listings\"', 'DELETE')
+                   AND has_table_privilege(current_user, 'public.\"DirectOffers\"', 'DELETE')
+                   AND has_column_privilege(
+                       current_user, 'public.\"Users\"', 'deactivated_at', 'UPDATE'
+                   )
+                """
+            )
+            assert delete_privileges is True
+
+            delete_policies = await conn.fetch(
+                """
+                SELECT tablename, policyname FROM pg_policies
+                WHERE schemaname = 'public'
+                  AND policyname IN (
+                    'marketplace_listings_seller_delete',
+                    'marketplace_offers_buyer_delete'
+                  )
+                ORDER BY policyname
+                """
+            )
+            assert [(row["tablename"], row["policyname"]) for row in delete_policies] == [
+                ("Listings", "marketplace_listings_seller_delete"),
+                ("DirectOffers", "marketplace_offers_buyer_delete"),
+            ]
+
+            deactivation_column = await conn.fetchrow(
+                """
+                SELECT data_type, is_nullable FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'Users'
+                  AND column_name = 'deactivated_at'
+                """
+            )
+            assert deactivation_column["data_type"] == "timestamp with time zone"
+            assert deactivation_column["is_nullable"] == "YES"
+
             helper = await conn.fetchrow(
                 """
                 SELECT prosecdef, proconfig::text AS config

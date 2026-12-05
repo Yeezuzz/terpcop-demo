@@ -9,7 +9,8 @@ BEGIN;
 -- operator verifies their identities; never map accounts by email alone.
 ALTER TABLE public."Users"
     ADD COLUMN IF NOT EXISTS auth_user_id UUID
-        REFERENCES auth.users (id) ON DELETE SET NULL;
+        REFERENCES auth.users (id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS deactivated_at TIMESTAMPTZ;
 
 CREATE UNIQUE INDEX IF NOT EXISTS users_auth_user_id_unique
     ON public."Users" (auth_user_id)
@@ -99,7 +100,8 @@ GRANT EXECUTE ON FUNCTION private.request_user_id() TO marketplace_api;
 -- outside exposed Data API schemas and is owned by the trusted postgres role.
 CREATE OR REPLACE VIEW private.public_profiles AS
 SELECT id, username, created_at
-FROM public."Users";
+FROM public."Users"
+WHERE deactivated_at IS NULL;
 ALTER VIEW private.public_profiles OWNER TO postgres;
 REVOKE ALL ON private.public_profiles FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON private.public_profiles TO marketplace_api;
@@ -132,13 +134,15 @@ END
 $$;
 GRANT SELECT ON public."Users" TO marketplace_api;
 GRANT INSERT (username, email, auth_user_id) ON public."Users" TO marketplace_api;
-GRANT UPDATE (username, email) ON public."Users" TO marketplace_api;
+GRANT UPDATE (username, email, deactivated_at) ON public."Users" TO marketplace_api;
 GRANT SELECT ON public."Listings" TO marketplace_api;
+GRANT DELETE ON public."Listings" TO marketplace_api;
 GRANT INSERT (seller_id, title, description, category, condition, status,
               selling_type, asking_price) ON public."Listings" TO marketplace_api;
 GRANT UPDATE (title, description, category, condition, status, asking_price)
     ON public."Listings" TO marketplace_api;
 GRANT SELECT ON public."DirectOffers" TO marketplace_api;
+GRANT DELETE ON public."DirectOffers" TO marketplace_api;
 GRANT INSERT (listing_id, buyer_id, offered_price, status)
     ON public."DirectOffers" TO marketplace_api;
 GRANT UPDATE (offered_price, status, updated_at)
@@ -176,6 +180,7 @@ CREATE POLICY marketplace_listings_seller_insert ON public."Listings"
         AND seller_id IN (
             SELECT id FROM public."Users"
             WHERE auth_user_id = private.request_user_id()
+              AND deactivated_at IS NULL
         )
     );
 DROP POLICY IF EXISTS marketplace_listings_seller_update ON public."Listings";
@@ -186,12 +191,14 @@ CREATE POLICY marketplace_listings_seller_update ON public."Listings"
         AND seller_id IN (
             SELECT id FROM public."Users"
             WHERE auth_user_id = private.request_user_id()
+              AND deactivated_at IS NULL
         )
     )
     WITH CHECK (
         seller_id IN (
             SELECT id FROM public."Users"
             WHERE auth_user_id = private.request_user_id()
+              AND deactivated_at IS NULL
         )
         AND (
             status IN ('Available', 'Out of stock')
@@ -205,6 +212,16 @@ CREATE POLICY marketplace_listings_seller_update ON public."Listings"
             )
         )
     );
+DROP POLICY IF EXISTS marketplace_listings_seller_delete ON public."Listings";
+CREATE POLICY marketplace_listings_seller_delete ON public."Listings"
+    FOR DELETE TO marketplace_api
+    USING (
+        seller_id IN (
+            SELECT id FROM public."Users"
+            WHERE auth_user_id = private.request_user_id()
+              AND deactivated_at IS NULL
+        )
+    );
 
 -- Buyers see their offers; listing sellers can see offers made on their rows.
 ALTER TABLE public."DirectOffers" ENABLE ROW LEVEL SECURITY;
@@ -216,11 +233,13 @@ CREATE POLICY marketplace_offers_participant_read ON public."DirectOffers"
         buyer_id IN (
             SELECT id FROM public."Users"
             WHERE auth_user_id = private.request_user_id()
+              AND deactivated_at IS NULL
         )
         OR listing_id IN (
             SELECT l.id FROM public."Listings" AS l
             JOIN public."Users" AS u ON u.id = l.seller_id
             WHERE u.auth_user_id = private.request_user_id()
+              AND u.deactivated_at IS NULL
         )
     );
 DROP POLICY IF EXISTS marketplace_offers_buyer_insert ON public."DirectOffers";
@@ -231,6 +250,7 @@ CREATE POLICY marketplace_offers_buyer_insert ON public."DirectOffers"
         AND buyer_id IN (
             SELECT id FROM public."Users"
             WHERE auth_user_id = private.request_user_id()
+              AND deactivated_at IS NULL
         )
         AND listing_id IN (
             SELECT id FROM public."Listings"
@@ -246,6 +266,7 @@ CREATE POLICY marketplace_offers_buyer_update ON public."DirectOffers"
         AND buyer_id IN (
             SELECT id FROM public."Users"
             WHERE auth_user_id = private.request_user_id()
+              AND deactivated_at IS NULL
         )
     )
     WITH CHECK (
@@ -253,6 +274,7 @@ CREATE POLICY marketplace_offers_buyer_update ON public."DirectOffers"
         AND buyer_id IN (
             SELECT id FROM public."Users"
             WHERE auth_user_id = private.request_user_id()
+              AND deactivated_at IS NULL
         )
     );
 DROP POLICY IF EXISTS marketplace_offers_seller_update ON public."DirectOffers";
@@ -264,6 +286,7 @@ CREATE POLICY marketplace_offers_seller_update ON public."DirectOffers"
             SELECT l.id FROM public."Listings" AS l
             JOIN public."Users" AS u ON u.id = l.seller_id
             WHERE u.auth_user_id = private.request_user_id()
+              AND u.deactivated_at IS NULL
         )
     )
     WITH CHECK (
@@ -272,6 +295,18 @@ CREATE POLICY marketplace_offers_seller_update ON public."DirectOffers"
             SELECT l.id FROM public."Listings" AS l
             JOIN public."Users" AS u ON u.id = l.seller_id
             WHERE u.auth_user_id = private.request_user_id()
+              AND u.deactivated_at IS NULL
+        )
+    );
+DROP POLICY IF EXISTS marketplace_offers_buyer_delete ON public."DirectOffers";
+CREATE POLICY marketplace_offers_buyer_delete ON public."DirectOffers"
+    FOR DELETE TO marketplace_api
+    USING (
+        status = 'Pending'
+        AND buyer_id IN (
+            SELECT id FROM public."Users"
+            WHERE auth_user_id = private.request_user_id()
+              AND deactivated_at IS NULL
         )
     );
 -- Serialize active offer state in the database. Rejected, Withdrawn,

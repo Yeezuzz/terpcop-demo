@@ -3,12 +3,13 @@ from contextlib import asynccontextmanager
 from typing import AsyncIterator, NoReturn
 
 from pydantic import BaseModel, ConfigDict, Field
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Response
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import engine, get_session
+from auth import AuthenticatedProfile, get_current_profile
 
 logger = logging.getLogger(__name__)
 
@@ -203,6 +204,33 @@ async def update_user(
         raise_database_error(exc)
     return user_row(row)
 
+
+@app.delete("/users/me", status_code=204, response_class=Response)
+async def deactivate_current_user(
+    profile: AuthenticatedProfile = Depends(get_current_profile),
+    session: AsyncSession = Depends(get_session),
+):
+    try:
+        result = await session.execute(
+            text(
+                'UPDATE public."Users" SET deactivated_at = now() '
+                'WHERE id = :profile_id AND auth_user_id = :auth_user_id '
+                'AND deactivated_at IS NULL RETURNING id'
+            ),
+            {
+                "profile_id": profile.profile_id,
+                "auth_user_id": str(profile.auth_user_id),
+            },
+        )
+        if result.scalar_one_or_none() is None:
+            await session.rollback()
+            raise HTTPException(status_code=404, detail="Active profile not found")
+        await session.commit()
+    except SQLAlchemyError as exc:
+        await session.rollback()
+        raise_database_error(exc)
+    return Response(status_code=204)
+
 @app.get("/listings")
 async def list_listings(
     q: str | None = None,
@@ -331,6 +359,59 @@ async def update_listing(
         raise_database_error(exc)
     return dict(row)
 
+
+@app.delete("/listings/{listing_id}", status_code=204, response_class=Response)
+async def delete_listing(
+    listing_id: int,
+    profile: AuthenticatedProfile = Depends(get_current_profile),
+    session: AsyncSession = Depends(get_session),
+):
+    try:
+        owned = await session.execute(
+            text(
+                'SELECT id FROM public."Listings" '
+                'WHERE id = :listing_id AND seller_id = :seller_id'
+            ),
+            {"listing_id": listing_id, "seller_id": profile.profile_id},
+        )
+        if owned.mappings().first() is None:
+            raise HTTPException(status_code=404, detail="Listing not found")
+
+        offers = await session.execute(
+            text(
+                'SELECT 1 FROM public."DirectOffers" '
+                'WHERE listing_id = :listing_id LIMIT 1'
+            ),
+            {"listing_id": listing_id},
+        )
+        if offers.first() is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="Listing cannot be deleted while offers reference it",
+            )
+
+        deleted = await session.execute(
+            text(
+                'DELETE FROM public."Listings" '
+                'WHERE id = :listing_id AND seller_id = :seller_id RETURNING id'
+            ),
+            {"listing_id": listing_id, "seller_id": profile.profile_id},
+        )
+        if deleted.scalar_one_or_none() is None:
+            await session.rollback()
+            raise HTTPException(status_code=404, detail="Listing not found")
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Listing cannot be deleted while offers reference it",
+        ) from exc
+    except SQLAlchemyError as exc:
+        await session.rollback()
+        raise_database_error(exc)
+    return Response(status_code=204)
+
 @app.get("/directOffers")
 async def list_direct_offers(session: AsyncSession = Depends(get_session)):
     try:
@@ -452,3 +533,41 @@ async def update_direct_offer(
         await session.rollback()
         raise_database_error(exc)
     return dict(row)
+
+
+@app.delete("/directOffers/{offer_id}", status_code=204, response_class=Response)
+async def delete_direct_offer(
+    offer_id: int,
+    profile: AuthenticatedProfile = Depends(get_current_profile),
+    session: AsyncSession = Depends(get_session),
+):
+    try:
+        existing = await session.execute(
+            text(
+                'SELECT id, status FROM public."DirectOffers" '
+                'WHERE id = :offer_id AND buyer_id = :buyer_id'
+            ),
+            {"offer_id": offer_id, "buyer_id": profile.profile_id},
+        )
+        offer = existing.mappings().first()
+        if offer is None:
+            raise HTTPException(status_code=404, detail="Offer not found")
+        if offer["status"] != "Pending":
+            raise HTTPException(status_code=409, detail="Only pending offers can be deleted")
+
+        deleted = await session.execute(
+            text(
+                'DELETE FROM public."DirectOffers" '
+                'WHERE id = :offer_id AND buyer_id = :buyer_id '
+                "AND status = 'Pending' RETURNING id"
+            ),
+            {"offer_id": offer_id, "buyer_id": profile.profile_id},
+        )
+        if deleted.scalar_one_or_none() is None:
+            await session.rollback()
+            raise HTTPException(status_code=409, detail="Only pending offers can be deleted")
+        await session.commit()
+    except SQLAlchemyError as exc:
+        await session.rollback()
+        raise_database_error(exc)
+    return Response(status_code=204)
