@@ -1,0 +1,308 @@
+/* Listing page and bid/claim panel. Owned by the listing + auction screen. */
+
+/* ---- Layout: one column on phones, photo + side column on desktop ---- */
+.listing-page-loading {
+  padding-top: var(--space-6);
+}
+
+.listing-page-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.listing-page-head .page-header {
+  padding-bottom: var(--space-3);
+}
+
+.listing-page-drop-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.listing-page-drop-link:hover {
+  color: var(--color-text);
+}
+
+.listing-page-drop-date {
+  font-weight: var(--font-weight-regular);
+}
+
+.listing-page-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listing-page-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  background: var(--color-surface);
+}
+
+.listing-page-media .listing-photo {
+  border-radius: var(--radius-lg);
+}
+
+.listing-page-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.listing-page-description {
+  max-width: 60ch;
+}
+
+.listing-page-dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.listing-page-dl dt {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.listing-page-dl dd {
+  margin: var(--space-1) 0 0;
+}
+
+.listing-page-footnote {
+  font-size: var(--font-size-sm);
+}
+
+.listing-page-pickup-link {
+  margin-top: var(--space-1);
+}
+
+/* Phones: the action is the last block of the layout and sticks to the
+   bottom of the viewport. Sticky (not fixed) keeps its space in the flow, so
+   no content or footer is hidden behind it at the end of the page. */
+@media (max-width: 767.98px) {
+  .listing-page-action {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    max-height: 70vh;
+    max-height: 70dvh;
+    overflow-y: auto;
+    margin-inline: calc(-1 * var(--space-4));
+    padding: var(--space-3) var(--space-4)
+      calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+    background: var(--color-bg);
+    border-top: 1px solid var(--color-border);
+    box-shadow: 0 -6px 16px rgba(26, 26, 26, 0.08);
+  }
+
+  .listing-page-action .bid-panel {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    gap: var(--space-2);
+  }
+
+  .listing-page-action .bid-panel-count,
+  .listing-page-action .bid-panel-prompt,
+  .listing-page-action .bid-panel-form .field-hint {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .listing-page-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas:
+      'media head'
+      'media action'
+      'media facts'
+      'media .';
+    column-gap: var(--space-7);
+    row-gap: var(--space-5);
+    padding-top: var(--space-5);
+  }
+
+  .listing-page-head {
+    grid-area: head;
+  }
+
+  .listing-page-head .page-header {
+    padding-top: 0;
+  }
+
+  .listing-page-media {
+    grid-area: media;
+    align-self: start;
+  }
+
+  .listing-page-action {
+    grid-area: action;
+  }
+
+  .listing-page-facts {
+    grid-area: facts;
+  }
+}
+
+/* ---- Bid and claim panel ---- */
+.bid-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--duration-normal) var(--ease-standard);
+}
+
+.bid-panel--leading,
+.bid-panel--won {
+  border-color: var(--color-success);
+}
+
+.bid-panel--outbid {
+  border-color: var(--color-warning);
+}
+
+.bid-panel-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.bid-panel-amount {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.bid-panel-label {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.bid-panel-amount-value {
+  display: inline-flex;
+  min-height: 1.2em;
+  font-size: var(--font-size-xl);
+}
+
+.bid-panel-amount-number {
+  display: inline-block;
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.bid-panel-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.bid-panel-pill {
+  display: inline-flex;
+}
+
+.bid-panel-pill .status-pill {
+  font-size: var(--font-size-sm);
+  padding: var(--space-1) var(--space-3);
+}
+
+.bid-panel-countdown {
+  font-size: var(--font-size-sm);
+}
+
+.bid-panel-meta {
+  font-size: var(--font-size-sm);
+}
+
+.bid-panel-prompt {
+  font-weight: var(--font-weight-bold);
+}
+
+.bid-panel-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.bid-panel-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.bid-panel-field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.bid-panel-input-wrap {
+  position: relative;
+}
+
+.bid-panel-currency {
+  position: absolute;
+  top: 50%;
+  left: var(--space-3);
+  transform: translateY(-50%);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.bid-panel-input {
+  width: 100%;
+  min-height: var(--touch-target);
+  padding-left: var(--space-6);
+  font-variant-numeric: tabular-nums;
+}
+
+.bid-panel-submit {
+  flex-shrink: 0;
+  min-height: var(--touch-target);
+}
+
+.bid-panel-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.bid-panel-note-line {
+  display: flex;
+}
