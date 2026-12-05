@@ -1,0 +1,404 @@
+/* My pickups list and the pickup card (detail) page. */
+
+.pickup-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* ---- List ---- */
+.pickup-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.pickup-section__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pickup-section__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-neutral-pill-bg);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.pickup-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 900px) {
+  .pickup-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.pickup-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  height: 100%;
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+a.pickup-row:hover {
+  border-color: var(--color-border-strong);
+}
+
+a.pickup-row:hover .pickup-row__title {
+  text-decoration: underline;
+}
+
+a.pickup-row:focus-visible {
+  border-radius: var(--radius-lg);
+}
+
+.pickup-row__photo {
+  flex: none;
+  width: 5.5rem;
+}
+
+.pickup-row__photo .listing-photo__placeholder {
+  font-size: var(--font-size-lg);
+}
+
+@media (min-width: 640px) {
+  .pickup-row__photo {
+    width: 7rem;
+  }
+
+  .pickup-row__chevron {
+    display: block;
+  }
+}
+
+.pickup-row__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+}
+
+.pickup-row__title {
+  font-size: var(--font-size-lg);
+}
+
+.pickup-row__mode {
+  font-weight: var(--font-weight-bold);
+}
+
+.pickup-row__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.pickup-row__facts div {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.pickup-row__facts dt {
+  flex: none;
+  width: 3.25rem;
+  color: var(--color-text-muted);
+}
+
+.pickup-row__facts dd {
+  margin: 0;
+}
+
+.pickup-row__chevron {
+  display: none;
+  align-self: center;
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--color-text-muted);
+}
+
+/* ---- Skeletons (reserve space while loading) ---- */
+.pickup-skeleton {
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-sm);
+  animation: pickup-pulse 1.4s ease-in-out infinite;
+}
+
+.pickup-row--skeleton .pickup-row__photo {
+  aspect-ratio: 4 / 5;
+  border-radius: var(--radius-md);
+}
+
+.pickup-skeleton__heading {
+  width: 10rem;
+  height: 1.75rem;
+}
+
+.pickup-skeleton__line {
+  width: 60%;
+  height: 1rem;
+}
+
+.pickup-skeleton__line--wide {
+  width: 85%;
+  height: 1.25rem;
+}
+
+.pickup-skeleton__line--title {
+  width: 75%;
+  height: 2.5rem;
+}
+
+.pickup-skeleton__block {
+  width: 100%;
+  height: 5rem;
+  border-radius: var(--radius-md);
+}
+
+.pickup-skeleton__photo {
+  aspect-ratio: 4 / 5;
+  border-radius: var(--radius-md);
+}
+
+@keyframes pickup-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ---- Errors ---- */
+.pickup-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-lg);
+}
+
+.pickup-error__title {
+  font-size: var(--font-size-lg);
+}
+
+/* ---- Pickup card (detail) ---- */
+.pickup-confirmed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pickup-confirmed__icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+
+.pickup-confirmed__icon circle {
+  fill: var(--color-success);
+}
+
+.pickup-confirmed__icon path {
+  fill: none;
+  stroke: var(--color-on-primary);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pickup-meeting {
+  display: block;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+}
+
+.pickup-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+@media (min-width: 768px) {
+  .pickup-detail {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--space-6);
+    padding: var(--space-6);
+  }
+}
+
+.pickup-detail__photo {
+  width: 100%;
+}
+
+.pickup-detail__info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+/* Phones: a small photo beside the title so the spot and time stay near the
+   top of the screen. The info column's children join the card's grid. */
+@media (max-width: 767px) {
+  .pickup-detail {
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .pickup-detail__info {
+    display: contents;
+  }
+
+  .pickup-detail__info > :not(.pickup-detail__item) {
+    grid-column: 1 / -1;
+  }
+
+  .pickup-detail__title {
+    font-size: var(--font-size-xl);
+  }
+}
+
+.pickup-detail__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.pickup-detail__title {
+  font-size: var(--font-size-2xl);
+  overflow-wrap: anywhere;
+}
+
+.pickup-detail__tags {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.pickup-detail__mode {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 768px) {
+  .pickup-detail__mode {
+    font-size: var(--font-size-xl);
+  }
+}
+
+.pickup-detail__facts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.pickup-fact {
+  padding: var(--space-4);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.pickup-fact dt {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.pickup-fact dd {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.pickup-detail__payment {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-medium);
+}
+
+.pickup-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pickup-person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pickup-person__avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-weight: var(--font-weight-bold);
+}
+
+.pickup-person__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.pickup-person__role {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.pickup-person__name {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.pickup-person__you {
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-muted);
+}
+
+.pickup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
