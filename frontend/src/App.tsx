@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router-dom';
 import './App.css';
 import { resetDemoData } from './api/client';
-import { PROFILES, setCurrentUser, useCurrentUser } from './session';
+import UserSwitcher from './components/UserSwitcher';
+import { useCurrentUser } from './session';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const DropPage = lazy(() => import('./pages/DropPage'));
@@ -11,28 +12,6 @@ const SellPage = lazy(() => import('./pages/SellPage'));
 const PickupsPage = lazy(() => import('./pages/PickupsPage'));
 const PickupDetailPage = lazy(() => import('./pages/PickupDetailPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
-
-// Temporary acting-user control. Replaced by components/UserSwitcher.tsx
-// during integration.
-function ActingUserSelect() {
-  const user = useCurrentUser();
-  return (
-    <label className="acting-user">
-      <span className="visually-hidden">Demo accounts: acting as</span>
-      <select
-        className="select acting-user__select"
-        value={user.id}
-        onChange={(event) => setCurrentUser(event.target.value)}
-      >
-        {PROFILES.map((profile) => (
-          <option key={profile.id} value={profile.id}>
-            {profile.name} ({profile.roleLabel})
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
 
 type DbStatus = 'checking' | 'connected' | 'offline';
 
@@ -109,7 +88,7 @@ function TopBar() {
             My pickups
           </NavLink>
         </nav>
-        <ActingUserSelect />
+        <UserSwitcher />
       </div>
     </header>
   );

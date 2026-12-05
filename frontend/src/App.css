@@ -73,11 +73,6 @@
   background: var(--color-surface-muted);
 }
 
-.acting-user__select {
-  width: auto;
-  font-size: var(--font-size-sm);
-}
-
 @media (min-width: 640px) {
   .top-bar__nav {
     order: 0;
