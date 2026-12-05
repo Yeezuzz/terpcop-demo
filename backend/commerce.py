@@ -8,9 +8,18 @@ from fastapi import HTTPException
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
+from database import get_database_url
+
 
 def engine():
-    return create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
+    url = get_database_url().set(drivername="postgresql+psycopg")
+    if (
+        url.host
+        and url.host.endswith((".supabase.co", ".pooler.supabase.com"))
+        and "sslmode" not in url.query
+    ):
+        url = url.update_query_dict({"sslmode": "require"})
+    return create_engine(url, pool_pre_ping=True, hide_parameters=True)
 
 
 def fail(code, message, **extra):
@@ -22,13 +31,16 @@ def authenticate(token):
     if not token or not token.startswith("Bearer "):
         fail(401, "Bearer token required")
     try:
+        key = os.getenv("SUPABASE_PUBLISHABLE_KEY") or os.environ["SUPABASE_ANON_KEY"]
         response = httpx.get(
             os.environ["SUPABASE_URL"].rstrip("/") + "/auth/v1/user",
-            headers={"Authorization": token, "apikey": os.environ["SUPABASE_ANON_KEY"]},
+            headers={"Authorization": token, "apikey": key},
             timeout=5,
         )
-        if response.status_code != 200:
+        if response.status_code in (400, 401, 403):
             fail(401, "Invalid or expired session")
+        if response.status_code != 200:
+            fail(503, "Supabase Auth unavailable or not configured")
         return UUID(response.json()["id"])
     except (httpx.HTTPError, KeyError, ValueError):
         fail(503, "Supabase Auth unavailable or not configured")
