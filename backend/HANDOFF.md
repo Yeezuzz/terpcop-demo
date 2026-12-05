@@ -68,6 +68,8 @@ The app retains main's async catalog session and shutdown lifecycle. The existin
 
 ### Live browser mode
 
+Start with the [presenter checklist](../docs/presenter-demo.md) for a clean laptop setup and timed run.
+
 From the frontend worktree, copy `frontend/.env.example` to `frontend/.env.local`, select `VITE_DEMO_MODE=live`, and set the loopback Supabase URL and its public publishable or anon key. Run `bun run dev` with FastAPI on port 8000. FastAPI credentials stay in the backend environment. Browser password sign-in uses local Supabase Auth, then `GET /api/me` resolves the linked marketplace profile. Each browser session keeps its own access token in session storage. Sign in again if it expires.
 
 Open the existing Sell page, attach a preview photo, and review the labeled saved draft. Choose Electronics, Auction, a $10 starting price, the one-minute rehearsal duration, and a public campus pickup window. The published listing uses a placeholder image. Buyers open the listing from the home feed, submit their bids, then the seller clicks **Finalize auction** after expiry. Open **View pickup card** from the seller and winner listing pages. The live pickup feed and browser checkout controls are outside this slice. Simulated checkout remains available on the buyer-only purchase API. To repeat, publish a fresh item with a new title and deadline.
