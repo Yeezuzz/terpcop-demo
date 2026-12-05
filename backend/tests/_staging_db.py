@@ -24,7 +24,9 @@ def staging_database_url(admin=False):
     default_database_url = default_env.get("DB_URL") or default_env.get("DATABASE_URL")
 
     if not raw_database_url or not supabase_url or not default_database_url:
-        pytest.fail("Tests require .env.test staging URLs and a default .env URL for comparison.")
+        pytest.fail(
+            "Tests require .env.test staging URLs and a default .env URL for comparison."
+        )
 
     database_url = make_url(raw_database_url)
     default_url = make_url(default_database_url)
@@ -38,9 +40,13 @@ def staging_database_url(admin=False):
     if not admin and login_parts[0] != "marketplace_api":
         pytest.fail("RLS tests must connect through the marketplace_api database role.")
     if login_parts[-1] != staging_project:
-        pytest.fail("Staging Supabase URL and database role project identifiers do not match.")
+        pytest.fail(
+            "Staging Supabase URL and database role project identifiers do not match."
+        )
     if len(default_login_parts) < 2 or default_login_parts[-1] == staging_project:
-        pytest.fail("Refusing to run staging tests against the default Supabase project.")
+        pytest.fail(
+            "Refusing to run staging tests against the default Supabase project."
+        )
 
     return database_url
 

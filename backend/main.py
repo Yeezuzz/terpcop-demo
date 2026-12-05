@@ -1,15 +1,29 @@
 import logging
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import AsyncIterator, NoReturn
+from decimal import Decimal
+from functools import lru_cache
+from typing import Annotated, NoReturn
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
 from fastapi import Depends, FastAPI, HTTPException, Response
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from database import engine, get_session
-from auth import AuthenticatedProfile, get_current_profile
+from auth import AuthenticatedProfile, get_current_profile, get_verified_auth_user_id
+from catalog_commerce import (
+    LISTING_SELECT,
+    ListingCreate,
+    catalog_listing,
+    edit_listing,
+    profile_id,
+    publish,
+)
+from commerce import Commerce, fail
+from commerce import engine as commerce_engine
+from database import dispose_engine, get_session
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +43,13 @@ def raise_database_error(exc: SQLAlchemyError) -> NoReturn:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    yield
-    await engine.dispose()
+    try:
+        yield
+    finally:
+        await dispose_engine()
+        if service.cache_info().currsize:
+            service().engine.dispose()
+            service.cache_clear()
 
 
 app = FastAPI(
@@ -53,18 +72,6 @@ class UserUpdate(BaseModel):
     email: str | None = None
 
 
-class ListingCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    seller_id: int
-    title: str
-    description: str | None = None
-    category: str
-    condition: str
-    selling_type: str
-    asking_price: float = Field(ge=0)
-
-
 class ListingUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -77,17 +84,24 @@ class ListingUpdate(BaseModel):
     status: str | None = None
 
 
-class DirectOfferCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    buyer_id: int
-    offered_price: float = Field(gt=0)
-
-
 class DirectOfferUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    offered_price: float = Field(gt=0)
+    offered_price: Decimal = Field(gt=0)
+
+
+class DirectOfferCreate(DirectOfferUpdate):
+    buyer_id: int | None = None
+
+
+async def catalog_caller(
+    auth_user_id: UUID = Depends(get_verified_auth_user_id),
+) -> UUID:
+    return auth_user_id
+
+
+CatalogSession = Annotated[AsyncSession, Depends(get_session)]
+CatalogCaller = Annotated[UUID, Depends(catalog_caller)]
 
 
 def user_row(row) -> dict:
@@ -106,7 +120,7 @@ def main():
 
 
 @app.get("/db/ping")
-async def database_ping(session: AsyncSession = Depends(get_session)):
+async def database_ping(session: CatalogSession):
     try:
         result = await session.execute(
             text("select :message as message"),
@@ -118,26 +132,22 @@ async def database_ping(session: AsyncSession = Depends(get_session)):
 
 
 @app.get("/users")
-async def list_users(session: AsyncSession = Depends(get_session)):
+async def list_users(session: CatalogSession):
     try:
-        result = await session.execute(
-            text(
-                'SELECT * '
-                'FROM public."Users" ORDER BY id'
-            )
-        )
+        result = await session.execute(text('SELECT * FROM public."Users" ORDER BY id'))
     except SQLAlchemyError as exc:
         raise_database_error(exc)
     return [user_row(row) for row in result.mappings().all()]
 
+
 @app.post("/users", status_code=201)
-async def create_user(user: UserCreate, session: AsyncSession = Depends(get_session)):
+async def create_user(user: UserCreate, session: CatalogSession):
     try:
         result = await session.execute(
             text(
                 'INSERT INTO public."Users" (username, email) '
-                'VALUES (:username, :email) '
-                'RETURNING id, username, email, created_at'
+                "VALUES (:username, :email) "
+                "RETURNING id, username, email, created_at"
             ),
             user.model_dump(),
         )
@@ -145,7 +155,9 @@ async def create_user(user: UserCreate, session: AsyncSession = Depends(get_sess
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()
-        raise HTTPException(status_code=409, detail="A user with those details already exists") from exc
+        raise HTTPException(
+            status_code=409, detail="A user with those details already exists"
+        ) from exc
     except SQLAlchemyError as exc:
         await session.rollback()
         raise_database_error(exc)
@@ -153,12 +165,12 @@ async def create_user(user: UserCreate, session: AsyncSession = Depends(get_sess
 
 
 @app.get("/users/{user_id}")
-async def get_user(user_id: int, session: AsyncSession = Depends(get_session)):
+async def get_user(user_id: int, session: CatalogSession):
     try:
         result = await session.execute(
             text(
                 'SELECT id, username, email, created_at FROM public."Users" '
-                'WHERE id = :user_id'
+                "WHERE id = :user_id"
             ),
             {"user_id": user_id},
         )
@@ -174,11 +186,13 @@ async def get_user(user_id: int, session: AsyncSession = Depends(get_session)):
 async def update_user(
     user_id: int,
     user: UserUpdate,
-    session: AsyncSession = Depends(get_session),
+    session: CatalogSession,
 ):
     updates = user.model_dump(exclude_unset=True)
     if not updates:
-        raise HTTPException(status_code=400, detail="Provide at least one field to update")
+        raise HTTPException(
+            status_code=400, detail="Provide at least one field to update"
+        )
     if any(value is None for value in updates.values()):
         raise HTTPException(status_code=400, detail="User fields cannot be null")
 
@@ -187,7 +201,7 @@ async def update_user(
         result = await session.execute(
             text(
                 f'UPDATE public."Users" SET {assignments} WHERE id = :user_id '
-                'RETURNING id, username, email, created_at'
+                "RETURNING id, username, email, created_at"
             ),
             {**updates, "user_id": user_id},
         )
@@ -198,7 +212,9 @@ async def update_user(
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()
-        raise HTTPException(status_code=409, detail="A user with those details already exists") from exc
+        raise HTTPException(
+            status_code=409, detail="A user with those details already exists"
+        ) from exc
     except SQLAlchemyError as exc:
         await session.rollback()
         raise_database_error(exc)
@@ -233,13 +249,13 @@ async def deactivate_current_user(
 
 @app.get("/listings")
 async def list_listings(
+    session: CatalogSession,
     q: str | None = None,
     category: str | None = None,
     condition: str | None = None,
     selling_type: str | None = None,
     status: str | None = None,
     seller_id: int | None = None,
-    session: AsyncSession = Depends(get_session),
 ):
     filters = []
     params = {}
@@ -251,17 +267,17 @@ async def list_listings(
         ("seller_id", seller_id),
     ):
         if value is not None:
-            filters.append(f"{field} = :{field}")
+            filters.append(f"l.{field} = :{field}")
             params[field] = value
     if q:
-        filters.append("(title ILIKE :q OR description ILIKE :q)")
+        filters.append("(l.title ILIKE :q OR l.description ILIKE :q)")
         params["q"] = f"%{q}%"
     where_clause = f"WHERE {' AND '.join(filters)}" if filters else ""
     try:
         result = await session.execute(
             text(
-                'SELECT * FROM public."Listings" '
-                f'{where_clause} ORDER BY created_at DESC, id DESC'
+                LISTING_SELECT
+                + f" {where_clause} ORDER BY l.created_at DESC, l.id DESC"
             ),
             params,
         )
@@ -271,12 +287,12 @@ async def list_listings(
 
 
 @app.get("/users/{user_id}/listings")
-async def list_user_listings(user_id: int, session: AsyncSession = Depends(get_session)):
+async def list_user_listings(user_id: int, session: CatalogSession):
     try:
         result = await session.execute(
             text(
-                'SELECT * FROM public."Listings" WHERE seller_id = :user_id '
-                'ORDER BY created_at DESC, id DESC'
+                LISTING_SELECT
+                + " WHERE l.seller_id=:user_id ORDER BY l.created_at DESC, l.id DESC"
             ),
             {"user_id": user_id},
         )
@@ -288,76 +304,50 @@ async def list_user_listings(user_id: int, session: AsyncSession = Depends(get_s
 @app.post("/listings", status_code=201)
 async def create_listing(
     listing: ListingCreate,
-    session: AsyncSession = Depends(get_session),
+    caller: CatalogCaller,
+    session: CatalogSession,
 ):
-    values = listing.model_dump()
-    values["status"] = "Available"
-    columns = ", ".join(values)
-    parameters = ", ".join(f":{column}" for column in values)
     try:
-        result = await session.execute(
-            text(
-                f'INSERT INTO public."Listings" ({columns}) '
-                f'VALUES ({parameters}) RETURNING *'
-            ),
-            values,
-        )
-        row = result.mappings().one()
-        await session.commit()
+        async with session.begin():
+            return await publish(session, listing, caller)
     except IntegrityError as exc:
-        await session.rollback()
-        raise HTTPException(status_code=400, detail="Listing references or values are invalid") from exc
+        raise HTTPException(
+            status_code=400, detail="Listing references or values are invalid"
+        ) from exc
     except SQLAlchemyError as exc:
-        await session.rollback()
         raise_database_error(exc)
-    return dict(row)
 
 
 @app.get("/listings/{listing_id}")
-async def get_listing(listing_id: int, session: AsyncSession = Depends(get_session)):
+async def get_listing(listing_id: int, session: CatalogSession):
     try:
-        result = await session.execute(
-            text('SELECT * FROM public."Listings" WHERE id = :listing_id'),
-            {"listing_id": listing_id},
-        )
+        return await catalog_listing(session, listing_id)
     except SQLAlchemyError as exc:
         raise_database_error(exc)
-    row = result.mappings().first()
-    if row is None:
-        raise HTTPException(status_code=404, detail="Listing not found")
-    return dict(row)
 
 
 @app.patch("/listings/{listing_id}")
 async def update_listing(
     listing_id: int,
     listing: ListingUpdate,
-    session: AsyncSession = Depends(get_session),
+    caller: CatalogCaller,
+    session: CatalogSession,
 ):
     updates = listing.model_dump(exclude_unset=True)
     if not updates:
-        raise HTTPException(status_code=400, detail="Provide at least one field to update")
-    assignments = ", ".join(f"{field} = :{field}" for field in updates)
-    try:
-        result = await session.execute(
-            text(
-                f'UPDATE public."Listings" SET {assignments} WHERE id = :listing_id '
-                'RETURNING *'
-            ),
-            {**updates, "listing_id": listing_id},
+        raise HTTPException(
+            status_code=400, detail="Provide at least one field to update"
         )
-        row = result.mappings().first()
-        if row is None:
-            await session.rollback()
-            raise HTTPException(status_code=404, detail="Listing not found")
-        await session.commit()
+    try:
+        async with session.begin():
+            return await edit_listing(session, listing_id, updates, caller)
     except IntegrityError as exc:
-        await session.rollback()
-        raise HTTPException(status_code=400, detail="Listing values are invalid") from exc
+        raise HTTPException(
+            status_code=400, detail="Listing values are invalid"
+        ) from exc
     except SQLAlchemyError as exc:
-        await session.rollback()
         raise_database_error(exc)
-    return dict(row)
+
 
 
 @app.delete("/listings/{listing_id}", status_code=204, response_class=Response)
@@ -413,13 +403,11 @@ async def delete_listing(
     return Response(status_code=204)
 
 @app.get("/directOffers")
-async def list_direct_offers(session: AsyncSession = Depends(get_session)):
+async def list_direct_offers(session: CatalogSession, caller: CatalogCaller):
     try:
+        await profile_id(session, caller)
         result = await session.execute(
-            text(
-                'SELECT * '
-                'FROM public."DirectOffers" ORDER BY id'
-            )
+            text('SELECT * FROM public."DirectOffers" ORDER BY id')
         )
     except SQLAlchemyError as exc:
         raise_database_error(exc)
@@ -430,80 +418,92 @@ async def list_direct_offers(session: AsyncSession = Depends(get_session)):
 async def create_direct_offer(
     listing_id: int,
     offer: DirectOfferCreate,
-    session: AsyncSession = Depends(get_session),
+    session: CatalogSession,
+    caller: CatalogCaller,
 ):
-    values = {
-        "listing_id": listing_id,
-        "buyer_id": offer.buyer_id,
-        "offered_price": offer.offered_price,
-        "status": "Pending",
-    }
     try:
-        result = await session.execute(
-            text(
-                'INSERT INTO public."DirectOffers" '
-                '(listing_id, buyer_id, offered_price, status) '
-                'VALUES (:listing_id, :buyer_id, :offered_price, :status) '
-                'RETURNING *'
-            ),
-            values,
-        )
-        row = result.mappings().one()
-        await session.commit()
+        async with session.begin():
+            buyer_id = await profile_id(session, caller)
+            if offer.buyer_id is not None and offer.buyer_id != buyer_id:
+                fail(403, "buyer_id does not match your marketplace profile")
+            listing = await catalog_listing(session, listing_id)
+            if listing["seller_id"] == buyer_id:
+                fail(403, "Sellers cannot make offers on their own listings")
+            if (
+                listing["commerce_listing_id"] is not None
+                or listing["selling_type"] != "DIRECT"
+                or listing["status"] != "Available"
+            ):
+                fail(409, "Direct offers require an available legacy DIRECT listing")
+            result = await session.execute(
+                text("""INSERT INTO public."DirectOffers" (listing_id,buyer_id,offered_price,status)
+                    VALUES (:listing_id,:buyer_id,CAST(:price AS numeric),'Pending') RETURNING *"""),
+                {
+                    "listing_id": listing_id,
+                    "buyer_id": buyer_id,
+                    "price": offer.offered_price,
+                },
+            )
+            return dict(result.mappings().one())
     except IntegrityError as exc:
-        await session.rollback()
-        raise HTTPException(status_code=400, detail="Offer references or values are invalid") from exc
+        if getattr(exc.orig, "sqlstate", None) == "23505":
+            raise HTTPException(
+                409, "Buyer already has an active offer for this listing"
+            ) from exc
+        raise HTTPException(400, "Offer references or values are invalid") from exc
     except SQLAlchemyError as exc:
-        await session.rollback()
         raise_database_error(exc)
-    return dict(row)
 
 
 @app.get("/listings/{listing_id}/offers")
 async def list_listing_offers(
-    listing_id: int,
-    session: AsyncSession = Depends(get_session),
+    listing_id: int, session: CatalogSession, caller: CatalogCaller
 ):
     try:
+        await profile_id(session, caller)
         result = await session.execute(
             text(
-                'SELECT * FROM public."DirectOffers" WHERE listing_id = :listing_id '
-                'ORDER BY created_at DESC, id DESC'
+                'SELECT * FROM public."DirectOffers" WHERE listing_id=:id ORDER BY created_at DESC,id DESC'
             ),
-            {"listing_id": listing_id},
+            {"id": listing_id},
         )
     except SQLAlchemyError as exc:
         raise_database_error(exc)
-    return [dict(row) for row in result.mappings().all()]
+    return [dict(row) for row in result.mappings()]
 
 
 @app.get("/users/{user_id}/offers")
-async def list_user_offers(user_id: int, session: AsyncSession = Depends(get_session)):
+async def list_user_offers(
+    user_id: int, session: CatalogSession, caller: CatalogCaller
+):
     try:
+        if await profile_id(session, caller) != user_id:
+            fail(403, "Only the buyer can list offers by buyer profile")
         result = await session.execute(
             text(
-                'SELECT * FROM public."DirectOffers" WHERE buyer_id = :user_id '
-                'ORDER BY created_at DESC, id DESC'
+                'SELECT * FROM public."DirectOffers" WHERE buyer_id=:id ORDER BY created_at DESC,id DESC'
             ),
-            {"user_id": user_id},
+            {"id": user_id},
         )
     except SQLAlchemyError as exc:
         raise_database_error(exc)
-    return [dict(row) for row in result.mappings().all()]
+    return [dict(row) for row in result.mappings()]
 
 
 @app.get("/directOffers/{offer_id}")
-async def get_direct_offer(offer_id: int, session: AsyncSession = Depends(get_session)):
+async def get_direct_offer(
+    offer_id: int, session: CatalogSession, caller: CatalogCaller
+):
     try:
+        await profile_id(session, caller)
         result = await session.execute(
-            text('SELECT * FROM public."DirectOffers" WHERE id = :offer_id'),
-            {"offer_id": offer_id},
+            text('SELECT * FROM public."DirectOffers" WHERE id=:id'), {"id": offer_id}
         )
     except SQLAlchemyError as exc:
         raise_database_error(exc)
     row = result.mappings().first()
     if row is None:
-        raise HTTPException(status_code=404, detail="Offer not found")
+        fail(404, "Offer not found")
     return dict(row)
 
 
@@ -511,30 +511,28 @@ async def get_direct_offer(offer_id: int, session: AsyncSession = Depends(get_se
 async def update_direct_offer(
     offer_id: int,
     offer: DirectOfferUpdate,
-    session: AsyncSession = Depends(get_session),
+    session: CatalogSession,
+    caller: CatalogCaller,
 ):
     try:
-        result = await session.execute(
-            text(
-                'UPDATE public."DirectOffers" SET offered_price = :offered_price '
-                'WHERE id = :offer_id RETURNING *'
-            ),
-            {"offer_id": offer_id, "offered_price": offer.offered_price},
-        )
-        row = result.mappings().first()
-        if row is None:
-            await session.rollback()
-            raise HTTPException(status_code=404, detail="Offer not found")
-        await session.commit()
+        async with session.begin():
+            buyer_id = await profile_id(session, caller)
+            result = await session.execute(
+                text("""UPDATE public."DirectOffers" AS o SET offered_price=CAST(:price AS numeric),updated_at=now()
+                    FROM public."Listings" AS l
+                    WHERE o.id=:id AND o.buyer_id=:buyer AND o.status='Pending' AND l.id=o.listing_id
+                      AND l.commerce_listing_id IS NULL AND l.status='Available' AND l.selling_type='DIRECT'
+                    RETURNING o.*"""),
+                {"id": offer_id, "buyer": buyer_id, "price": offer.offered_price},
+            )
+            row = result.mappings().first()
+            if row is None:
+                fail(404, "Editable offer not found")
+            return dict(row)
     except IntegrityError as exc:
-        await session.rollback()
-        raise HTTPException(status_code=400, detail="Offer value is invalid") from exc
+        raise HTTPException(400, "Offer value is invalid") from exc
     except SQLAlchemyError as exc:
-        await session.rollback()
         raise_database_error(exc)
-    return dict(row)
-
-
 @app.delete("/directOffers/{offer_id}", status_code=204, response_class=Response)
 async def delete_direct_offer(
     offer_id: int,
@@ -571,3 +569,78 @@ async def delete_direct_offer(
         await session.rollback()
         raise_database_error(exc)
     return Response(status_code=204)
+
+
+@lru_cache
+def service():
+    return Commerce(commerce_engine(), auth=UUID)
+
+
+class Bid(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    amount_cents: int = Field(strict=True, ge=1, le=2147483647)
+
+
+@app.get("/auctions/{listing_id}")
+def auction(
+    listing_id: UUID,
+    profile: AuthenticatedProfile = Depends(get_current_profile),
+):
+    return service().read(listing_id, str(profile.auth_user_id))
+
+
+@app.post("/auctions/{listing_id}/bids")
+def bid(
+    listing_id: UUID,
+    body: Bid,
+    profile: AuthenticatedProfile = Depends(get_current_profile),
+):
+    return service().bid(listing_id, body.amount_cents, str(profile.auth_user_id))
+
+
+@app.post("/auctions/{listing_id}/finalize")
+def finalize(
+    listing_id: UUID,
+    profile: AuthenticatedProfile = Depends(get_current_profile),
+):
+    return service().finalize(listing_id, str(profile.auth_user_id))
+
+
+@app.post("/listings/{listing_id}/buy")
+def buy(
+    listing_id: UUID,
+    profile: AuthenticatedProfile = Depends(get_current_profile),
+):
+    return service().acquire(listing_id, False, str(profile.auth_user_id))
+
+
+@app.post("/listings/{listing_id}/claim")
+def claim(
+    listing_id: UUID,
+    profile: AuthenticatedProfile = Depends(get_current_profile),
+):
+    return service().acquire(listing_id, True, str(profile.auth_user_id))
+
+
+@app.get("/purchases/{purchase_id}")
+def purchase(
+    purchase_id: UUID,
+    profile: AuthenticatedProfile = Depends(get_current_profile),
+):
+    return service().checkout(purchase_id, str(profile.auth_user_id))
+
+
+@app.get("/listings/{listing_id}/pickup")
+def pickup(
+    listing_id: UUID,
+    profile: AuthenticatedProfile = Depends(get_current_profile),
+):
+    return service().pickup(listing_id, str(profile.auth_user_id))
+
+
+@app.post("/purchases/{purchase_id}/checkout")
+def checkout(
+    purchase_id: UUID,
+    profile: AuthenticatedProfile = Depends(get_current_profile),
+):
+    return service().checkout(purchase_id, str(profile.auth_user_id), submit=True)

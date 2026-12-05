@@ -1,0 +1,109 @@
+# TerpCop catalog, auctions, and checkout
+
+Demo Wednesday, December 9, 2026 at 7:00 p.m. ET. This pass integrates team base `18d508d209457c67cd3b68f41738adea1c06fa24` with the verified catalog integration at `d6baebf`. TerpCop is a UMD student marketplace for furniture, textbooks, electronics, clothing, and other campus items.
+
+## Wes and Aathy
+
+Use the existing Vite `/api` proxy and send `Authorization: Bearer <access_token>` for listing writes and all commerce calls. Published listings have two IDs. Use the bigint `id` for the catalog and the UUID `commerce_listing_id` for every auction, buy, claim, and pickup call. Public browse reads are `GET /listings`, `GET /listings/{id}`, and `GET /users/{seller_id}/listings`. An older listing with `commerce_listing_id: null` has no commerce controls.
+
+**Wes** owns the seller publish form. `POST /listings` returns `201`. The seller must have a marketplace profile linked by `Users.auth_user_id`. Omit `seller_id` or send the caller's linked profile ID for compatibility. Send decimal strings for price and time zone offsets for timestamps. The following examples use the demo date. Use a future auction deadline in rehearsal.
+
+```json
+{
+  "title": "USB-C monitor", "category": "Electronics", "condition": "Good",
+  "asking_price": "10.00", "classification": "paid", "sale_mode": "auction",
+  "auction_deadline": "2026-12-09T19:03:00-05:00",
+  "pickup_location": "Stamp Student Union, main entrance",
+  "pickup_start": "2026-12-09T19:10:00-05:00", "pickup_end": "2026-12-09T20:00:00-05:00"
+}
+```
+
+Example response fields, also returned by the browse routes:
+
+```json
+{
+  "id": 42, "seller_id": 7, "title": "USB-C monitor", "status": "Available",
+  "commerce_listing_id": "8a43c77e-6a63-4bc4-9d17-bb8b090e77c4",
+  "selling_type": "AUCTION", "classification": "paid", "sale_mode": "auction",
+  "asking_price": 10.0, "price_cents": 1000, "auction_deadline": "2026-12-10T00:03:00Z"
+}
+```
+
+For fixed price, send `paid` / `fixed` and a positive price. For a giveaway, send `giveaway` / `claim` and `"0.00"`. Both omit `auction_deadline` and map to catalog `selling_type: "DIRECT"`. If a client still sends `selling_type`, it must match the mode. The seller may patch descriptive fields on an available linked listing. The seller, price, sale mode, deadline, pickup terms, and commerce-managed status are fixed after publishing.
+
+**Aathy** owns browse, bid polling, finalization, and pickup. Keep the bigint `id` for the browse route and use the `commerce_listing_id` UUID in the requests below. Save the purchase UUID from the winning poll response for checkout.
+
+| Method and path | Body or result |
+| --- | --- |
+| `GET /auctions/{commerce_listing_id}` | Poll for `status`, `caller_status`, `deadline`, `server_time`, `current_bid_cents`, `minimum_bid_cents`, and `purchase_id` |
+| `POST /auctions/{commerce_listing_id}/bids` | `{"amount_cents":1000}` returns the updated poll snapshot |
+| `POST /auctions/{commerce_listing_id}/finalize` | Empty body returns the closed poll snapshot |
+| `POST /listings/{commerce_listing_id}/buy` | Empty body returns the fixed-price purchase |
+| `POST /listings/{commerce_listing_id}/claim` | Empty body returns a $0 purchase with `payment_status: "not_required"` |
+| `GET /listings/{commerce_listing_id}/pickup` | Buyer and seller see the saved pickup card |
+| `GET /purchases/{purchase_id}` | Buyer reads the purchase, amount, pickup, and payment result |
+| `POST /purchases/{purchase_id}/checkout` | Buyer submits an empty body and receives the saved result |
+
+Poll every 1–2 seconds and use `server_time` with `deadline` for the countdown. `open` accepts bids, `expired` means bidding has stopped, and `closed` means finalization is complete. Any signed-in caller can finalize after the deadline. Only the `won` caller gets `purchase_id`. A sale marks the catalog `Sold` in the same transaction. An empty close marks it `Out of stock`. Refresh the catalog after finalization. The catalog stays `Available` while an expired auction awaits finalization.
+
+In the $10 race, one request returns `200` and one returns `409` with `{"detail":{"message":"Bid too low","minimum_bid_cents":1100}}`. Show the new minimum and repoll. The locked auction row makes the second bidder read the first bidder’s committed amount before checking the minimum. Other responses include `401` for invalid or missing Auth, `403` for unmapped sellers, owner mismatches, or unrelated pickup access, `404` for missing records or pre-acquisition pickup, `409` for unavailable listings and immutable terms, and `422` for invalid publication or bids.
+
+The pickup card returns `listing_id` (the commerce UUID), `pickup_location`, `pickup_start`, and `pickup_end`. Use it for the buyer and seller after acquisition. Legacy purchases without a saved window return null pickup fields. Buyers may submit paid checkout repeatedly. With `DEMO_PAYMENT_ENABLED=true`, the result persists as `demo_paid` / **Demo payment · no money moved**. With simulation off, the result is `pay_at_pickup` / **Pay at pickup**. Free claims go straight to pickup.
+
+```json
+{
+  "listing_id": "8a43c77e-6a63-4bc4-9d17-bb8b090e77c4",
+  "pickup_location": "Stamp Student Union, main entrance",
+  "pickup_start": "2026-12-10T00:10:00Z", "pickup_end": "2026-12-10T01:00:00Z"
+}
+```
+
+### Legacy direct offers
+
+Offer routes take bigint catalog/offer/profile IDs and a linked Supabase session. On an available legacy `DIRECT` listing, `POST /listings/42/offers` with `{"offered_price":"15.25"}` returns `201` with a `Pending` offer. An optional `buyer_id` must match the caller's profile. `GET /listings/42/offers`, `GET /directOffers`, and `GET /directOffers/{offer_id}` return offers visible to the buyer or seller. `GET /users/{buyer_id}/offers` is self-only. The buyer can change a pending legacy offer with `PATCH /directOffers/{offer_id}` and `{"offered_price":"16.00"}`. The patch changes the amount and update timestamp. A commerce-linked listing returns `409` from offer creation, including `DIRECT` fixed buys and claims. Even a historical offer on a linked listing is read-only. Commerce bidding, acquisition, and catalog status do not go through the offer routes.
+
+## Database and rehearsal
+
+The app retains main's async catalog session and shutdown lifecycle. The existing synchronous commerce transactions use the same configured database via psycopg. Configure `DATABASE_URL` with the restricted `marketplace_api` login and `SUPABASE_URL` plus `SUPABASE_PUBLISHABLE_KEY` locally. Start from `backend` with `uv sync --locked` and `uv run uvicorn main:app --reload`.
+
+For a fresh disposable Supabase project, initialize the CLI in a scratch workdir. Put a timestamped copy of `backend/sql/catalog_disposable_baseline.sql` in its `supabase/migrations` directory, followed by `backend/sql/marketplace_cloud_setup.sql`, then the four branch migrations in timestamp order. The baseline and setup must sort before `20261204210000`. Use a unique local project ID. Start the disposable stack, mark its database `COMMENT ON DATABASE "postgres" IS 'terpcop:disposable';` as the owner, and provision the local restricted role password through a local credential channel.
+
+Sign up and sign in as one seller and two buyers through the local Auth server. Provision the seller's `public."Users"` row with their verified Auth user UUID in `auth_user_id`, plus a username and email. Do this as the local operator. The existing legacy user routes do not link Auth accounts. Never infer the linkage from a matching email. Run `POST /listings` as the seller and use the resulting IDs for the rehearsal. Use a short deadline and wait for expiry.
+
+Seeded fallback if catalog setup or profile linkage is unavailable: use the marked local database and replace the seller UUID in a local copy of `demo_reset.sql`. Run the entire SQL file with `psql -v ON_ERROR_STOP=1` or Studio. It requires the database comment `terpcop:local-demo` or `terpcop:disposable`. In a catalog-enabled database it replaces only the four standalone rehearsal IDs and preserves linked listings and sales. Use UUID suffixes `001` (3-minute auction), `002` (fixed buy), `003` (free claim), and `004` (expired empty auction) directly in commerce calls. The pickup window starts ten minutes after reset at Stamp Student Union. Revoke the reset marker with `COMMENT ON DATABASE "postgres" IS NULL;`.
+
+## Jason's integration review
+
+`public."Listings"` remains the browse catalog. Its unique nullable `commerce_listing_id` points to the published terms and auction state. The publisher resolves `Users.auth_user_id` before inserting and uses transaction-local Auth claims for the existing catalog RLS. The private status trigger updates the linked catalog row in the acquisition transaction. Writers lock the auction, commerce listing, then catalog row. Linked `DIRECT` listings use fixed buy or claim and are excluded from the legacy DirectOffers insert policy.
+
+Jason should confirm these details from the hosted schema-only definitions. Main contains setup and preflight SQL, but no original table definitions. The local baseline reconstructs the checked-in route and RLS contract for disposable testing.
+
+- `public."Listings"`: bigint `id` and `seller_id` FK to `Users.id`, `asking_price` type and precision, `category` and `condition` allowed values (including `Electronics` and `Good` for the demo), `selling_type` values `AUCTION` and `DIRECT`, and `status` values `Available`, `Pending`, `Sold`, and `Out of stock`. Confirm the UUID FK for `commerce_listing_id` and current hosted listing policies.
+- `public."DirectOffers"`: bigint `id`, `listing_id` and `buyer_id` FKs, `offered_price` type and precision, `created_at` and `updated_at` types/defaults, and constraints for `Pending`, `Accepted`, `Rejected`, `Withdrawn`, and `Cancelled`. Confirm the active-offer unique indexes and existing policies, including exclusion of linked listings from inserts and updates.
+- `public."Users"`: bigint `id` and unique nullable UUID `auth_user_id` FK to `auth.users.id`. Confirm the verified profile provisioning and relinking workflow. Confirm that `marketplace_api` receives transaction-local claims and that the trusted owner of `commerce.sync_catalog_status()` (local `postgres`) can perform the narrow `Available` to `Sold` or `Out of stock` transition across forced RLS.
+
+## Checks
+
+- PostgreSQL 17.2, marked fresh database: 18 existing commerce and Auth tests. Includes bid, purchase, and finalization races, lock waits, reset refusal, pickup access, and checkout retries.
+- Fresh disposable Supabase: applied both setup files and all four branch migrations. Five PostgreSQL checks passed through the restricted role or disposable admin as appropriate. These cover seller mapping, catalog and UUID lookup, frozen terms, rollback on auction insert failure, and main's RLS and preflight assertions using equivalent local legacy fixtures. The new offer regression exercised legacy create, participant reads, buyer edit, and rejection of app and database writes on commerce-linked listings.
+- Real local Supabase tokens against a running Uvicorn HTTP server using `marketplace_api`: signed in as seller and two buyers, published a USB-C monitor in `Electronics` through `POST /listings`, found the UUID via browse, and got one acceptance and one `409` with an $11 minimum on the two $10 bids. The winning close produced exactly one purchase and pickup, and seller and winner saw the same card. The losing buyer was denied pickup, and both seller and losing buyer were denied checkout. Repeated winner checkout kept `Demo payment · no money moved`. Legacy offer creation, seller visibility, unrelated buyer denial, buyer editing, and linked-offer rejection also passed over HTTP. Empty close, a `2005`-cent fixed purchase, a zero-cent claim, and two seeded resets passed. The reset preserved the linked sale.
+- `uv lock --check`, Ruff lint and format, and Git whitespace checks passed. This pass ran HTTP and seeded rehearsals. The frontend still only displays database status, so the three-session browser walkthrough and frontend lint/build were deferred until the marketplace UI lands. The earlier clean Bun install stopped at a missing `debug/src/index.js` for ESLint and a missing `tsc` executable for the build, including on an isolated copy.
+
+To rerun the original suite, set `TEST_DATABASE_URL` to a marked disposable PostgreSQL database without a `commerce` schema and run `uv run pytest -q tests/test_api.py tests/test_commerce.py`. For the new tests, set `CATALOG_TEST_ADMIN_URL` and `CATALOG_TEST_DATABASE_URL` to the same fresh migrated local Supabase database with the marker. Run `uv run pytest -q tests/test_catalog_commerce.py`. Main's staging-specific test connector still requires its separate staging configuration for a hosted run.
+
+## Draft PR
+
+**Title**  Integrate campus marketplace auctions, pickup, and legacy offers
+
+**Body**
+
+Publish the catalog listing and its commerce terms in one transaction using the seller's verified Supabase profile. Keep bigint IDs for browse and expose the commerce UUID for bidding, fixed buys, claims, and pickup. Finalization and acquisition update catalog status in the same transaction as the purchase, and checkout retains its idempotent simulated result.
+
+Preserve direct-offer create, read, and update on legacy listings, with verified profile identity and participant access. The API and database reject legacy offer writes for commerce-linked listings.
+
+Verified with 18 commerce and Auth tests, 5 disposable Supabase catalog, offer, RLS, and schema checks, and a real-token electronics auction through Uvicorn. All branch migrations, uv lock, Ruff lint and format, and Git whitespace checks passed. Jason owns hosted schema confirmation. Wes and Aathy own the marketplace UI and three-session browser rehearsal.
+
+- [ ] Sign in as seller and two buyers, publish a $10 auction, and look it up by catalog ID.
+- [ ] Send both $10 bids. Show one acceptance and one rejection with an $11 minimum.
+- [ ] Finalize, open the pickup card as buyer and seller, and submit winner checkout twice.
+- [ ] Publish and exercise one fixed listing and one free claim.

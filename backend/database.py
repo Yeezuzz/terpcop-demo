@@ -1,5 +1,6 @@
 import os
 from collections.abc import AsyncIterator
+from functools import lru_cache
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -8,34 +9,39 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 load_dotenv(Path(__file__).with_name(".env"))
 
-database_url = os.getenv("DATABASE_URL") or os.getenv("DB_URL")
-if not database_url:
-    raise RuntimeError("Set DATABASE_URL (or DB_URL) in the backend environment.")
 
-database_url = make_url(database_url)
-connect_args = {}
+def get_database_url():
+    url = os.getenv("DATABASE_URL") or os.getenv("DB_URL")
+    if not url:
+        raise RuntimeError("Set DATABASE_URL (or DB_URL) in the backend environment.")
+    return make_url(url)
 
-# Supabase Postgres endpoints require TLS. asyncpg uses ``ssl`` rather than
-# libpq's ``sslmode`` URL parameter, so translate it before creating the engine.
-if database_url.host and (
-    database_url.host.endswith(".supabase.co")
-    or database_url.host.endswith(".pooler.supabase.com")
-):
-    sslmode = database_url.query.get("sslmode", "require")
-    database_url = database_url.difference_update_query(["sslmode"])
-    connect_args["ssl"] = sslmode
 
-database_url = database_url.set(drivername="postgresql+asyncpg")
+@lru_cache
+def get_engine():
+    url = get_database_url()
+    connect_args = {}
+    sslmode = url.query.get("sslmode")
+    if sslmode or (
+        url.host and url.host.endswith((".supabase.co", ".pooler.supabase.com"))
+    ):
+        url = url.difference_update_query(["sslmode"])
+        connect_args["ssl"] = sslmode or "require"
+    return create_async_engine(
+        url.set(drivername="postgresql+asyncpg"),
+        pool_pre_ping=True,
+        connect_args=connect_args,
+        hide_parameters=True,
+    )
 
-engine = create_async_engine(
-    database_url,
-    pool_pre_ping=True,
-    connect_args=connect_args,
-    hide_parameters=True,
-)
-session_factory = async_sessionmaker(engine, expire_on_commit=False)
+
+async def dispose_engine():
+    if get_engine.cache_info().currsize:
+        await get_engine().dispose()
+        get_engine.cache_clear()
 
 
 async def get_session() -> AsyncIterator[AsyncSession]:
+    session_factory = async_sessionmaker(get_engine(), expire_on_commit=False)
     async with session_factory() as session:
         yield session

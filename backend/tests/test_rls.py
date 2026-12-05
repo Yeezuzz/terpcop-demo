@@ -115,9 +115,13 @@ def test_marketplace_role_is_restricted_and_public_profiles_omit_email():
 
             assert await conn.fetchval("SELECT private.request_user_id()") is None
             assert await conn.fetchval('SELECT count(*) FROM public."Users"') == 0
-            assert await conn.fetchval("SELECT count(*) FROM private.public_profiles") == 2
+            assert (
+                await conn.fetchval("SELECT count(*) FROM private.public_profiles") == 2
+            )
             assert await conn.fetchval('SELECT count(*) FROM public."Listings"') == 1
-            assert await conn.fetchval('SELECT count(*) FROM public."DirectOffers"') == 0
+            assert (
+                await conn.fetchval('SELECT count(*) FROM public."DirectOffers"') == 0
+            )
         finally:
             await conn.close()
 
