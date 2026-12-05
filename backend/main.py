@@ -76,6 +76,19 @@ class ListingUpdate(BaseModel):
     status: str | None = None
 
 
+class DirectOfferCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    buyer_id: int
+    offered_price: float = Field(gt=0)
+
+
+class DirectOfferUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    offered_price: float = Field(gt=0)
+
+
 def user_row(row) -> dict:
     """Return profile fields without exposing the internal Auth UUID."""
     return {
@@ -319,7 +332,7 @@ async def update_listing(
     return dict(row)
 
 @app.get("/directOffers")
-async def list_users(session: AsyncSession = Depends(get_session)):
+async def list_direct_offers(session: AsyncSession = Depends(get_session)):
     try:
         result = await session.execute(
             text(
@@ -330,3 +343,112 @@ async def list_users(session: AsyncSession = Depends(get_session)):
     except SQLAlchemyError as exc:
         raise_database_error(exc)
     return [dict(row) for row in result.mappings().all()]
+
+
+@app.post("/listings/{listing_id}/offers", status_code=201)
+async def create_direct_offer(
+    listing_id: int,
+    offer: DirectOfferCreate,
+    session: AsyncSession = Depends(get_session),
+):
+    values = {
+        "listing_id": listing_id,
+        "buyer_id": offer.buyer_id,
+        "offered_price": offer.offered_price,
+        "status": "Pending",
+    }
+    try:
+        result = await session.execute(
+            text(
+                'INSERT INTO public."DirectOffers" '
+                '(listing_id, buyer_id, offered_price, status) '
+                'VALUES (:listing_id, :buyer_id, :offered_price, :status) '
+                'RETURNING *'
+            ),
+            values,
+        )
+        row = result.mappings().one()
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=400, detail="Offer references or values are invalid") from exc
+    except SQLAlchemyError as exc:
+        await session.rollback()
+        raise_database_error(exc)
+    return dict(row)
+
+
+@app.get("/listings/{listing_id}/offers")
+async def list_listing_offers(
+    listing_id: int,
+    session: AsyncSession = Depends(get_session),
+):
+    try:
+        result = await session.execute(
+            text(
+                'SELECT * FROM public."DirectOffers" WHERE listing_id = :listing_id '
+                'ORDER BY created_at DESC, id DESC'
+            ),
+            {"listing_id": listing_id},
+        )
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+    return [dict(row) for row in result.mappings().all()]
+
+
+@app.get("/users/{user_id}/offers")
+async def list_user_offers(user_id: int, session: AsyncSession = Depends(get_session)):
+    try:
+        result = await session.execute(
+            text(
+                'SELECT * FROM public."DirectOffers" WHERE buyer_id = :user_id '
+                'ORDER BY created_at DESC, id DESC'
+            ),
+            {"user_id": user_id},
+        )
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+    return [dict(row) for row in result.mappings().all()]
+
+
+@app.get("/directOffers/{offer_id}")
+async def get_direct_offer(offer_id: int, session: AsyncSession = Depends(get_session)):
+    try:
+        result = await session.execute(
+            text('SELECT * FROM public."DirectOffers" WHERE id = :offer_id'),
+            {"offer_id": offer_id},
+        )
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+    row = result.mappings().first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Offer not found")
+    return dict(row)
+
+
+@app.patch("/directOffers/{offer_id}")
+async def update_direct_offer(
+    offer_id: int,
+    offer: DirectOfferUpdate,
+    session: AsyncSession = Depends(get_session),
+):
+    try:
+        result = await session.execute(
+            text(
+                'UPDATE public."DirectOffers" SET offered_price = :offered_price '
+                'WHERE id = :offer_id RETURNING *'
+            ),
+            {"offer_id": offer_id, "offered_price": offer.offered_price},
+        )
+        row = result.mappings().first()
+        if row is None:
+            await session.rollback()
+            raise HTTPException(status_code=404, detail="Offer not found")
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=400, detail="Offer value is invalid") from exc
+    except SQLAlchemyError as exc:
+        await session.rollback()
+        raise_database_error(exc)
+    return dict(row)
