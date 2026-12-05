@@ -54,7 +54,7 @@ export function useAuctionState(listingId: string | null): UseAuctionStateResult
         const next = await getAuctionState(id);
         if (!disposed && sequence > appliedRef.current) {
           appliedRef.current = sequence;
-          endedRef.current = next.ended;
+          endedRef.current = next.phase ? next.phase === 'closed' : next.ended;
           setState(next);
           setError(null);
         }
@@ -106,7 +106,7 @@ export function useAuctionState(listingId: string | null): UseAuctionStateResult
 
   const applyState = useCallback((next: AuctionState) => {
     appliedRef.current = ++sequenceRef.current;
-    endedRef.current = next.ended;
+    endedRef.current = next.phase ? next.phase === 'closed' : next.ended;
     setState(next);
     setError(null);
   }, []);

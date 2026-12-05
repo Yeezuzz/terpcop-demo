@@ -9,6 +9,7 @@ import {
   publishListing,
 } from '../api/client';
 import PageHeader from '../components/PageHeader';
+import { isLiveDemo } from '../api/mode';
 import DetailsFields from '../components/sell/DetailsFields';
 import PhotoPicker from '../components/sell/PhotoPicker';
 import PickupFields from '../components/sell/PickupFields';
@@ -231,7 +232,7 @@ export default function SellPage() {
       if (error instanceof ApiError && error.code === 'VALIDATION_ERROR' && error.details.fields) {
         const serverErrors = error.details.fields as FieldErrors;
         setErrors(serverErrors);
-        setFormError('Some fields need attention above.');
+        setFormError(error.message);
         requestAnimationFrame(() => focusFirstInvalid(serverErrors));
         return;
       }
@@ -253,7 +254,9 @@ export default function SellPage() {
       <PageHeader
         eyebrow="Sell"
         title="Sell an item"
-        description="Add a photo and we draft the listing for you. Check it, set a price and pickup, then publish."
+        description={isLiveDemo
+          ? 'Review a saved draft, set the price and pickup, then publish to the live catalog.'
+          : 'Add a photo and we draft the listing for you. Check it, set a price and pickup, then publish.'}
       />
 
       <form className="sell-flow" noValidate onSubmit={handleSubmit} aria-busy={busy || undefined}>
@@ -261,7 +264,9 @@ export default function SellPage() {
           step={1}
           total={TOTAL_STEPS}
           title="Add a photo"
-          description="One photo of the item. The AI reads it to draft your listing."
+          description={isLiveDemo
+            ? 'Preview a photo locally. The saved draft is editable and the published listing uses a placeholder image.'
+            : 'One photo of the item. The AI reads it to draft your listing.'}
         >
           <PhotoPicker
             photoUrl={photo?.url ?? null}
