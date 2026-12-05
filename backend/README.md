@@ -1,5 +1,8 @@
 # backend
 
+Auction, purchase, and demo checkout setup, API examples, integration decisions,
+reset steps, and test instructions: [HANDOFF.md](HANDOFF.md).
+
 A project created with FastAPI CLI.
 
 ## Quick Start
