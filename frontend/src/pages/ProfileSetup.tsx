@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Button from '../components/Button';
 import PageHeader from '../components/PageHeader';
 import { createMarketplaceProfile } from '../session';
+import { safeNextPath } from '../signInRedirect';
 
-export default function ProfileSetup() {
+export default function ProfileSetup({ nextPath = '/' }: { nextPath?: string }) {
+  const navigate = useNavigate();
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -14,6 +17,7 @@ export default function ProfileSetup() {
     try {
       const data = new FormData(event.currentTarget);
       await createMarketplaceProfile(String(data.get('username')).trim());
+      navigate(safeNextPath(nextPath), { replace: true });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not create your profile.');
     } finally {

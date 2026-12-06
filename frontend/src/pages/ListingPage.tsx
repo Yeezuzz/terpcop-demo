@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { deleteListing, deleteListingPhoto, getListing } from '../api/client';
 import { buttonClassName } from '../components/buttonStyles';
 import Button from '../components/Button';
@@ -11,8 +11,9 @@ import BidPanel from '../components/listing/BidPanel';
 import ClaimPanel from '../components/listing/ClaimPanel';
 import '../components/listing/listing.css';
 import { formatDropDate, formatWindow } from '../format';
-import { useCurrentUser } from '../session';
+import { isAuthInitialized, useCurrentUser } from '../session';
 import { isLiveDemo } from '../api/mode';
+import { signInHref } from '../signInRedirect';
 import { ApiError, type ListingDetails } from '../types';
 
 type LoadResult =
@@ -220,18 +221,23 @@ export default function ListingPage() {
         <div className="listing-page-action">
           {listing.commerceListingId === null ? (
             <p className="muted">Live commerce is unavailable for this catalog listing.</p>
-          ) : user.id === 'signed-out' ? (
-            // Signed-out visitors can browse; acting needs an account. After
-            // sign-in they return here and still have to click to act.
+          ) : isLiveDemo && !isAuthInitialized() ? (
+            <p className="muted" role="status">Restoring your Supabase session…</p>
+          ) : user.id === 'signed-out' || user.id === 'profile-required' ? (
+            // Browsing stays public; acting requires an Auth session and
+            // marketplace profile. Return here after sign-in/onboarding.
             <div className="listing-page-sign-in">
               <p className="muted">
-                Sign in to {listing.mode === 'auction' ? 'bid on' : listing.mode === 'free' ? 'claim' : 'buy'} this item.
+                {user.id === 'profile-required' ? 'Complete your profile to ' : 'Sign in to '}
+                {listing.mode === 'auction' ? 'bid on' : listing.mode === 'free' ? 'claim' : 'buy'} this item.
               </p>
               <Link
                 to={signInHref(`${location.pathname}${location.search}`)}
                 className={buttonClassName('primary', true)}
               >
-                {listing.mode === 'auction' ? 'Sign in to bid' : listing.mode === 'free' ? 'Sign in to claim' : 'Sign in to buy'}
+                {user.id === 'profile-required'
+                  ? listing.mode === 'auction' ? 'Set up profile to bid' : listing.mode === 'free' ? 'Set up profile to claim' : 'Set up profile to buy'
+                  : listing.mode === 'auction' ? 'Sign in to bid' : listing.mode === 'free' ? 'Sign in to claim' : 'Sign in to buy'}
               </Link>
             </div>
           ) : listing.mode === 'auction' ? (

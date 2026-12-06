@@ -8,6 +8,7 @@ import UserSwitcher from './components/UserSwitcher';
 import DemoSignIn from './pages/DemoSignIn';
 import { initializeAuth, isAuthInitialized, signOutDemo, useCurrentUser } from './session';
 import ProfileSetup from './pages/ProfileSetup';
+import { safeNextPath, SIGN_IN_PATH, signInHref } from './signInRedirect';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const DropPage = lazy(() => import('./pages/DropPage'));
@@ -106,9 +107,18 @@ function TopBar() {
           </NavLink>}
         </nav>
         {isLiveDemo ? (
-          user.id !== 'signed-out' && user.id !== 'auth-loading' && <button type="button" className="btn btn--ghost" onClick={() => void signOutDemo()}>
-            Sign out ({user.name})
-          </button>
+          user.id === 'auth-loading' ? null : user.id !== 'signed-out' ? (
+            <button type="button" className="btn btn--ghost top-bar__account" onClick={() => void signOutDemo()}>
+              Sign out ({user.name})
+            </button>
+          ) : !onSignIn && (
+            <Link
+              to={signInHref(`${location.pathname}${location.search}`)}
+              className="btn btn--secondary top-bar__sign-in"
+            >
+              Sign in
+            </Link>
+          )
         ) : <UserSwitcher />}
       </div>
     </header>
@@ -119,17 +129,34 @@ function TopBar() {
 // Browsing stays public. Mock mode always has an acting demo account.
 function RequireSignIn({ children }: { children: ReactNode }) {
   const user = useCurrentUser();
-  if (isLiveDemo && !isAuthInitialized()) {
-    return <main id="main" className="site-main"><p className="container page-loading" role="status">Restoring your Supabase session…</p></main>;
+  const location = useLocation();
+  if (!isLiveDemo) return <>{children}</>;
+  if (!isAuthInitialized()) {
+    return <p className="container page-loading" role="status">Restoring your Supabase session…</p>;
   }
-  if (isLiveDemo && user.id === 'signed-out') {
-    return <main id="main" className="site-main"><DemoSignIn /></main>;
+  if (user.id === 'signed-out' || user.id === 'profile-required') {
+    return <Navigate to={signInHref(`${location.pathname}${location.search}`)} replace />;
   }
-  if (isLiveDemo && user.id === 'profile-required') {
-    return <main id="main" className="site-main"><ProfileSetup /></main>;
+  return <>{children}</>;
+}
+
+// Sign in and profile setup return to the safe same-origin destination.
+function SignInRoute() {
+  const user = useCurrentUser();
+  const [params] = useSearchParams();
+  const next = safeNextPath(params.get('next'));
+  if (!isLiveDemo) return <Navigate to={next} replace />;
+  if (!isAuthInitialized()) {
+    return <p className="container page-loading" role="status">Restoring your Supabase session…</p>;
   }
-  // Keyed by the acting user so switching accounts remounts the page and
-  // reloads its data.
+  if (user.id === 'signed-out') return <DemoSignIn />;
+  if (user.id === 'profile-required') return <ProfileSetup nextPath={next} />;
+  return <Navigate to={next} replace />;
+}
+
+function AppRoutes() {
+  const user = useCurrentUser();
+  const { pathname } = useLocation();
   return (
     <main id="main" className={isCampusPath(pathname) ? 'site-main site-main--campus' : 'site-main'} key={user.id}>
       <Suspense fallback={<p className="container page-loading">Loading…</p>}>
