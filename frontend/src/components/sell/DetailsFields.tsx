@@ -114,7 +114,7 @@ export default function DetailsFields({
         )}
       </div>
 
-      {!isLiveDemo && (
+      {!isLiveDemo && dropOptions.length > 0 && (
         <details>
           <summary>Associate with a campus event (optional)</summary>
           <SellField

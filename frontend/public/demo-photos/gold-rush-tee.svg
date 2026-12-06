@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Illustration: Gold Rush 2025 tee">
+<rect width="800" height="600" fill="#e3e6ee"/>
+<ellipse cx="400" cy="520" rx="250" ry="26" fill="#000" opacity="0.10"/>
+
+<path d="M270 130 L180 330 L240 360 L300 250" fill="#ffd200" stroke="#000" stroke-opacity="0.15" stroke-width="3"/>
+<path d="M530 130 L620 330 L560 360 L500 250" fill="#ffd200" stroke="#000" stroke-opacity="0.15" stroke-width="3"/>
+<path d="M270 130 L360 110 Q400 140 440 110 L530 130 L500 490 L300 490 Z" fill="#ffd200" stroke="#000" stroke-opacity="0.15" stroke-width="3"/>
+<path d="M360 112 Q400 150 440 112" fill="none" stroke="#000" stroke-opacity="0.2" stroke-width="10"/>
+<text x="400" y="290" text-anchor="middle" fill="#111" font-size="46" font-family="system-ui, Segoe UI, Arial, sans-serif" font-weight="800">GOLD RUSH</text>
+<g font-family="system-ui, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">
+<rect x="604" y="556" width="180" height="30" rx="15" fill="#fff" opacity="0.85"/>
+<text x="694" y="577" text-anchor="middle" fill="#444">ILLUSTRATION</text>
+</g>
+</svg>

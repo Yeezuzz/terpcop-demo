@@ -25,10 +25,13 @@ import {
   type Size,
   type UserId,
 } from '../types';
+import { sizeRequired } from '../components/sell/sellForm';
 import { getProfile } from '../session';
-import { createSeed, GOLD_RUSH_2025_ID, type MockDatabase } from './seed';
+import { createSeed, type MockDatabase } from './seed';
 
-export const STORAGE_KEY = 'terpcop-mock-v1';
+// v2: campus marketplace seed. Older saved merch data is ignored.
+// v3: seed listings gained bundled demo photos.
+export const STORAGE_KEY = 'terpcop-mock-v3';
 
 // ---- storage ----
 
@@ -230,36 +233,37 @@ const SIZE_PATTERNS: Array<[RegExp, Size]> = [
 ];
 
 const CATEGORY_WORDS: Array<[RegExp, Category]> = [
-  [/hoodie|hooded/i, 'hoodie'],
-  [/crew(neck)?|sweatshirt/i, 'crewneck'],
-  [/long[-_ ]?sleeve/i, 'long-sleeve'],
-  [/jersey/i, 'jersey'],
-  [/hat|cap|beanie/i, 'hat'],
-  [/tee|t[-_ ]?shirt|shirt/i, 't-shirt'],
+  [/monitor|laptop|keyboard|calculator|headphone|speaker|charger|tablet/i, 'Electronics & Computers'],
+  [/phone|iphone|android/i, 'Mobile Phones'],
+  [/textbook|book|notes/i, 'Books, Movies & Music'],
+  [/controller|switch|xbox|playstation|ps5|game/i, 'Video Games'],
+  [/desk|chair|couch|futon|shelf|table|dresser|bean[-_ ]?bag/i, 'Furniture'],
+  [/fridge|microwave|kettle|fan|heater|vacuum/i, 'Appliances'],
+  [/lamp|rug|mirror|bedding|hanger/i, 'Household'],
+  [/bike|bicycle/i, 'Bicycles'],
+  [/hoodie|crew(neck)?|sweatshirt|tee|t[-_ ]?shirt|shirt|jacket|jersey|shoes|sneakers/i, "Men's Clothing & Shoes"],
 ];
 
 function titleCase(text: string): string {
   return text.replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
-// Builds a plausible draft from a file name, e.g. "gold-rush-tee-m.jpg".
+// Builds a plausible draft from a file name, e.g. "dell-monitor-24.jpg".
 function draftFromFileName(fileName: string): ListingDraft {
   const stem = fileName.replace(/\.[a-z0-9]+$/i, '');
   const words = stem.replace(/[-_.]+/g, ' ').trim();
-  const category = CATEGORY_WORDS.find(([pattern]) => pattern.test(words))?.[1] ?? 't-shirt';
-  const size = SIZE_PATTERNS.find(([pattern]) => pattern.test(words))?.[1] ?? null;
-  const isGoldRush = /gold|rush/i.test(words);
-  const categoryLabel = category === 't-shirt' ? 'tee' : category.replace('-', ' ');
-  const title = isGoldRush
-    ? `Gold Rush 2025-26 gold student ${categoryLabel}`
-    : `Maryland Terrapins ${categoryLabel}`;
+  const category = CATEGORY_WORDS.find(([pattern]) => pattern.test(words))?.[1] ?? 'Miscellaneous';
+  const size = sizeRequired(category)
+    ? SIZE_PATTERNS.find(([pattern]) => pattern.test(words))?.[1] ?? null
+    : null;
+  const title = words ? titleCase(words.toLowerCase()) : 'Campus item';
   return {
     title,
-    description: `${titleCase(categoryLabel)} in good shape. Check the details before publishing.`,
-    category: CATEGORIES.includes(category) ? category : 'other',
+    description: 'In good shape. Check the details before publishing.',
+    category,
     size,
     condition: 'good',
-    suggestedDropId: isGoldRush ? GOLD_RUSH_2025_ID : null,
+    suggestedDropId: null,
     source: 'live',
   };
 }
@@ -275,12 +279,12 @@ export async function draftFromPhoto(fileName: string): Promise<ListingDraft> {
 // Saved fallback draft used when live AI drafting fails.
 export function savedDraft(): ListingDraft {
   return {
-    title: 'Gold Rush 2025-26 gold student tee',
-    description: 'Gold Rush giveaway tee. Check the size tag and condition before publishing.',
-    category: 't-shirt',
+    title: '24-inch computer monitor',
+    description: '1080p monitor with HDMI cable and stand. Check the model number and any scratches before publishing.',
+    category: 'Electronics & Computers',
     size: null,
     condition: 'good',
-    suggestedDropId: GOLD_RUSH_2025_ID,
+    suggestedDropId: null,
     source: 'saved',
   };
 }

@@ -214,6 +214,34 @@
   text-decoration: underline;
 }
 
+/* Cards use a 4:3 photo so uneven images and long titles never shift
+   neighboring cards. */
+.listing-card > .listing-photo {
+  aspect-ratio: 4 / 3;
+}
+
+.listing-card > .listing-photo img {
+  transition: transform var(--duration-normal) var(--ease-standard);
+}
+
+.listing-card:hover > .listing-photo img {
+  transform: scale(1.03);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .listing-card > .listing-photo img,
+  .listing-card:hover > .listing-photo img {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* Neutral grey panel with a small item icon (no photo, or it failed). */
+.listing-photo__placeholder--icon {
+  background: #ececec;
+  color: #6b6b6b;
+}
+
 /* ---- Countdown ---- */
 .countdown {
   font-variant-numeric: tabular-nums;

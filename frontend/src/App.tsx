@@ -1,11 +1,13 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import './App.css';
+import './styles/campus.css';
 import { resetDemoData } from './api/client';
 import { isLiveDemo } from './api/mode';
 import UserSwitcher from './components/UserSwitcher';
 import DemoSignIn from './pages/DemoSignIn';
 import { signOutDemo, useCurrentUser } from './session';
+import { safeNextPath, SIGN_IN_PATH, signInHref } from './signInRedirect';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const DropPage = lazy(() => import('./pages/DropPage'));
@@ -14,6 +16,11 @@ const SellPage = lazy(() => import('./pages/SellPage'));
 const PickupsPage = lazy(() => import('./pages/PickupsPage'));
 const PickupDetailPage = lazy(() => import('./pages/PickupDetailPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
+
+// Routes that use the black, white and yellow campus theme.
+function isCampusPath(pathname: string): boolean {
+  return pathname === '/' || pathname === '/sell' || pathname === '/pickups' || pathname.startsWith('/pickups/');
+}
 
 type DbStatus = 'checking' | 'connected' | 'offline';
 
@@ -71,11 +78,18 @@ function Footer() {
 
 function TopBar() {
   const user = useCurrentUser();
+  const location = useLocation();
+  const isHome = location.pathname === '/';
+  const onSignIn = location.pathname === SIGN_IN_PATH;
   const navClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'top-bar__link top-bar__link--active' : 'top-bar__link';
 
   return (
-    <header className="top-bar">
+    <header
+      className={['top-bar', isCampusPath(location.pathname) && 'top-bar--campus', isHome && 'top-bar--home']
+        .filter(Boolean)
+        .join(' ')}
+    >
       <div className="container top-bar__inner">
         <Link to="/" className="top-bar__wordmark">
           TerpCop
@@ -92,32 +106,60 @@ function TopBar() {
           </NavLink>}
         </nav>
         {isLiveDemo ? (
-          user.id !== 'signed-out' && <button type="button" className="btn btn--ghost" onClick={signOutDemo}>
-            Sign out ({user.name})
-          </button>
+          user.id !== 'signed-out' ? (
+            <button type="button" className="btn btn--ghost top-bar__account" onClick={signOutDemo}>
+              Sign out ({user.name})
+            </button>
+          ) : !onSignIn && (
+            <Link
+              to={signInHref(`${location.pathname}${location.search}`)}
+              className="btn btn--secondary top-bar__sign-in"
+            >
+              Sign in
+            </Link>
+          )
         ) : <UserSwitcher />}
       </div>
     </header>
   );
 }
 
+// Live mode: pages that act for a person (selling, pickups) need sign-in.
+// Browsing stays public. Mock mode always has an acting demo account.
+function RequireSignIn({ children }: { children: ReactNode }) {
+  const user = useCurrentUser();
+  const location = useLocation();
+  if (isLiveDemo && user.id === 'signed-out') {
+    return <Navigate to={signInHref(`${location.pathname}${location.search}`)} replace />;
+  }
+  return <>{children}</>;
+}
+
+// Shows sign-in, then returns to the page in ?next= once a session exists.
+function SignInRoute() {
+  const user = useCurrentUser();
+  const [params] = useSearchParams();
+  const next = safeNextPath(params.get('next'));
+  if (!isLiveDemo || user.id !== 'signed-out') return <Navigate to={next} replace />;
+  return <DemoSignIn />;
+}
+
 function AppRoutes() {
   const user = useCurrentUser();
-  if (isLiveDemo && user.id === 'signed-out') {
-    return <main id="main" className="site-main"><DemoSignIn /></main>;
-  }
+  const { pathname } = useLocation();
   // Keyed by the acting user so switching accounts remounts the page and
   // reloads its data.
   return (
-    <main id="main" className="site-main" key={user.id}>
+    <main id="main" className={isCampusPath(pathname) ? 'site-main site-main--campus' : 'site-main'} key={user.id}>
       <Suspense fallback={<p className="container page-loading">Loading…</p>}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/drops/:dropId" element={<DropPage />} />
           <Route path="/listings/:listingId" element={<ListingPage />} />
-          <Route path="/sell" element={<SellPage />} />
-          <Route path="/pickups" element={<PickupsPage />} />
-          <Route path="/pickups/:pickupId" element={<PickupDetailPage />} />
+          <Route path={SIGN_IN_PATH} element={<SignInRoute />} />
+          <Route path="/sell" element={<RequireSignIn><SellPage /></RequireSignIn>} />
+          <Route path="/pickups" element={<RequireSignIn><PickupsPage /></RequireSignIn>} />
+          <Route path="/pickups/:pickupId" element={<RequireSignIn><PickupDetailPage /></RequireSignIn>} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>

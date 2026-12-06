@@ -1,0 +1,240 @@
+/* Homepage: black hero, white wordmark, Maryland yellow accents.
+   The --home-* tokens and the dark header come from styles/campus.css. */
+.home {
+  background: var(--home-paper);
+  color: var(--home-ink);
+  /* Cancel the shared bottom padding so the white feed meets the footer. */
+  margin-bottom: calc(-1 * var(--space-7));
+  padding-bottom: var(--space-8);
+}
+
+/* The header lines up with the wider homepage grid. */
+.top-bar--home .top-bar__inner {
+  max-width: var(--home-max);
+}
+
+/* ---- Hero ---- */
+.home-hero {
+  background: var(--home-band);
+  color: var(--home-paper);
+  --focus-ring: var(--home-focus-dark);
+}
+
+.home-hero__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: var(--home-max);
+  margin-inline: auto;
+  padding: clamp(1.75rem, 1rem + 3vw, 3rem) var(--space-4) clamp(2rem, 1.2rem + 3vw, 3.25rem);
+  text-align: center;
+}
+
+.home-hero__wordmark {
+  margin: 0;
+  color: var(--home-paper);
+  font-size: clamp(3.5rem, 2rem + 6vw, 7rem);
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  /* Room for the descender of the "p" above the yellow rule. */
+  padding-bottom: 0.08em;
+}
+
+.home-hero__rule {
+  display: block;
+  width: 4.5rem;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--home-rule);
+}
+
+/* ---- Search field ---- */
+.home-search {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+  margin-top: var(--space-2);
+}
+
+.home-search__icon {
+  position: absolute;
+  top: 50%;
+  left: 1.1rem;
+  transform: translateY(-50%);
+  color: var(--home-muted);
+  pointer-events: none;
+}
+
+.home-search__input {
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0 1.25rem 0 3rem;
+  border: 2px solid var(--home-paper);
+  border-radius: var(--radius-pill);
+  background: var(--home-paper);
+  color: var(--home-ink);
+  font: inherit;
+  font-size: var(--font-size-base);
+}
+
+.home-search__input::placeholder {
+  color: var(--home-muted);
+  opacity: 1;
+}
+
+.home-search__input:focus-visible {
+  border-radius: var(--radius-pill);
+}
+
+/* ---- Browsing area ---- */
+.home-browse {
+  display: block;
+  max-width: var(--home-max);
+  margin-inline: auto;
+  padding: var(--space-5) var(--space-4) 0;
+}
+
+.home-categories {
+  display: none;
+}
+
+.home-feed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.home-feed__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 2.5rem;
+}
+
+.home-feed__title {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.home-feed__count {
+  margin: 0;
+  color: var(--home-muted);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.home-picker__label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.home-picker__select {
+  width: 100%;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 360px) {
+  .home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-3);
+  }
+}
+
+.home .listing-card__title {
+  color: var(--home-ink);
+}
+
+.home .empty-state {
+  background: var(--home-paper);
+  border-color: #c4c4c4;
+}
+
+@media (min-width: 768px) {
+  .home-browse {
+    padding-inline: var(--space-5);
+  }
+}
+
+/* ---- Desktop: sticky sidebar beside the grid ---- */
+@media (min-width: 900px) {
+  .home-browse {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+    padding-top: var(--space-5);
+  }
+
+  .home-categories {
+    display: block;
+    position: sticky;
+    top: calc(var(--topbar-height) + var(--space-4));
+  }
+
+  .home-categories__list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .home-categories__link {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-sm);
+    color: var(--home-ink);
+    font-weight: var(--font-weight-medium);
+    text-decoration: none;
+  }
+
+  .home-categories__link:hover {
+    background: #f1f1f1;
+  }
+
+  /* Ink text on yellow; never white on yellow. */
+  /* Light red tint with a red marker; ink text stays 17:1. */
+  .home-categories__link--active,
+  .home-categories__link--active:hover {
+    background: var(--home-red-tint);
+    box-shadow: inset 3px 0 0 var(--home-red);
+    color: var(--home-ink);
+    font-weight: var(--font-weight-bold);
+  }
+
+  .home-categories__link:focus-visible {
+    box-shadow: var(--home-focus-light);
+  }
+
+  .home-picker {
+    display: none;
+  }
+
+  .home-grid {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: var(--space-6) var(--space-5);
+  }
+}
