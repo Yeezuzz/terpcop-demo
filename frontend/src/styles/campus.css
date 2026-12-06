@@ -1,4 +1,5 @@
-/* Campus theme: near-black, white and Maryland yellow.
+/* Campus theme: near-black and white, with Maryland red as the lead accent
+   and Maryland gold in small doses (the flag's colors, not black and gold).
    Used on the homepage, Sell and My pickups. It is scoped to the header
    modifier and the main-area modifier that App.tsx sets on those routes, so
    listing detail, drops and sign-in keep the global warm-neutral theme and
@@ -9,6 +10,16 @@
   --home-paper: #ffffff;
   --home-accent: #ffd200;
   --home-accent-tint: #fff3bf;
+  /* Maryland red. White text on it is 4.8:1; use the darker red for text
+     on white. The tint is for light selected states. */
+  --home-red: #e21833;
+  --home-red-hover: #c3142c;
+  --home-red-text: #b5122a;
+  --home-red-tint: #fdecee;
+  /* Soft red glow rising from the bottom of black bands. */
+  --home-band: radial-gradient(120% 140% at 50% 130%, rgba(226, 24, 51, 0.34), rgba(226, 24, 51, 0) 60%), #111111;
+  /* Short two-tone rule: red then gold, a nod to the Maryland flag. */
+  --home-rule: linear-gradient(90deg, var(--home-red) 0 55%, var(--home-accent) 55% 100%);
   --home-muted: #5a5a5a;
   --home-max: 1280px;
   /* Yellow ring on black; the inner ink ring keeps it crisp. */
@@ -19,6 +30,8 @@
 /* ---- Header ---- */
 .top-bar--campus {
   background: var(--home-ink);
+  /* Thin Maryland red line across the very top of the page. */
+  border-top: 3px solid var(--home-red);
   border-bottom-color: #2a2a2a;
   color: var(--home-paper);
   --focus-ring: var(--home-focus-dark);
@@ -40,11 +53,11 @@
   background: rgba(255, 255, 255, 0.1);
 }
 
-/* Ink text on yellow; never white on yellow. */
+/* White on Maryland red (4.8:1). */
 .top-bar--campus .top-bar__link--active,
 .top-bar--campus .top-bar__link--active:hover {
-  color: var(--home-ink);
-  background: var(--home-accent);
+  color: var(--home-paper);
+  background: var(--home-red);
 }
 
 .top-bar--campus .btn--ghost {
@@ -56,9 +69,14 @@
 }
 
 .top-bar--campus .btn--secondary {
-  color: var(--home-ink);
-  background: var(--home-paper);
-  border-color: var(--home-paper);
+  color: var(--home-paper);
+  background: var(--home-red);
+  border-color: var(--home-red);
+}
+
+.top-bar--campus .btn--secondary:hover {
+  background: var(--home-red-hover);
+  border-color: var(--home-red-hover);
 }
 
 /* The demo switcher keeps its light pill; keep its text dark. */
@@ -73,7 +91,7 @@
 
 /* ---- Page area (Sell, My pickups, pickup card) ----
    Remapping the shared tokens restyles these screens without touching their
-   own stylesheets. Error red (--color-primary-text) is kept for meaning. */
+   own stylesheets. Primary actions keep the global Maryland red. */
 .site-main--campus {
   --color-bg: #ffffff;
   --color-surface: #ffffff;
@@ -84,10 +102,6 @@
   --color-border-strong: #c4c4c4;
   --color-border-input: #767676; /* 4.5:1 on white */
   --color-neutral-pill-bg: #eeeeee;
-  --color-primary: #111111;
-  --color-primary-hover: #333333;
-  --color-primary-pressed: #000000;
-  --color-on-primary: #ffffff;
   --focus-ring-color: #111111;
   --focus-ring: var(--home-focus-light);
   background: var(--color-bg);
@@ -100,7 +114,7 @@
   position: relative;
   margin-bottom: var(--space-5);
   padding: var(--space-6) 0 var(--space-6);
-  background: var(--home-ink);
+  background: var(--home-band);
   /* Paint the band edge to edge while the text stays in the container. */
   box-shadow: 0 0 0 100vmax var(--home-ink);
   clip-path: inset(0 -100vmax);
@@ -119,11 +133,11 @@
 .site-main--campus .page-header h1::after {
   content: '';
   display: block;
-  width: 3rem;
+  width: 4rem;
   height: 4px;
   margin-top: var(--space-3);
   border-radius: 2px;
-  background: var(--home-accent);
+  background: var(--home-rule);
 }
 
 .site-main--campus .page-header__eyebrow {
@@ -153,9 +167,9 @@
   letter-spacing: -0.02em;
 }
 
-/* Yellow for selection: chosen options and counts. */
+/* Light red for selection and counts. */
 .site-main--campus .sell-option__input:checked + .sell-option__label {
-  background: var(--home-accent-tint);
+  background: var(--home-red-tint);
 }
 
 .site-main--campus .sell-step__count {
@@ -163,6 +177,11 @@
 }
 
 .site-main--campus .pickup-section__count {
-  background: var(--home-accent);
-  color: var(--home-ink);
+  background: var(--home-red);
+  color: var(--home-paper);
+  font-weight: var(--font-weight-bold);
+}
+
+.site-main--campus .listing-card:hover .listing-card__title {
+  color: var(--home-red-text);
 }
