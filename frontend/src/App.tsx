@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import './App.css';
+import './styles/campus.css';
 import { resetDemoData } from './api/client';
 import { isLiveDemo } from './api/mode';
 import UserSwitcher from './components/UserSwitcher';
@@ -15,6 +16,11 @@ const SellPage = lazy(() => import('./pages/SellPage'));
 const PickupsPage = lazy(() => import('./pages/PickupsPage'));
 const PickupDetailPage = lazy(() => import('./pages/PickupDetailPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
+
+// Routes that use the black, white and yellow campus theme.
+function isCampusPath(pathname: string): boolean {
+  return pathname === '/' || pathname === '/sell' || pathname === '/pickups' || pathname.startsWith('/pickups/');
+}
 
 type DbStatus = 'checking' | 'connected' | 'offline';
 
@@ -79,7 +85,11 @@ function TopBar() {
     isActive ? 'top-bar__link top-bar__link--active' : 'top-bar__link';
 
   return (
-    <header className={isHome ? 'top-bar top-bar--home' : 'top-bar'}>
+    <header
+      className={['top-bar', isCampusPath(location.pathname) && 'top-bar--campus', isHome && 'top-bar--home']
+        .filter(Boolean)
+        .join(' ')}
+    >
       <div className="container top-bar__inner">
         <Link to="/" className="top-bar__wordmark">
           TerpCop
@@ -136,10 +146,11 @@ function SignInRoute() {
 
 function AppRoutes() {
   const user = useCurrentUser();
+  const { pathname } = useLocation();
   // Keyed by the acting user so switching accounts remounts the page and
   // reloads its data.
   return (
-    <main id="main" className="site-main" key={user.id}>
+    <main id="main" className={isCampusPath(pathname) ? 'site-main site-main--campus' : 'site-main'} key={user.id}>
       <Suspense fallback={<p className="container page-loading">Loading…</p>}>
         <Routes>
           <Route path="/" element={<HomePage />} />

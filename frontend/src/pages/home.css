@@ -1,19 +1,5 @@
 /* Homepage: black hero, white wordmark, Maryland yellow accents.
-   These tokens are scoped to the homepage wrapper and the header modifier on
-   "/" so other screens keep the global warm-neutral and red theme. */
-.home,
-.top-bar--home {
-  --home-ink: #111111;
-  --home-paper: #ffffff;
-  --home-accent: #ffd200;
-  --home-muted: #5a5a5a;
-  --home-line: #e2e2e2;
-  --home-max: 1280px;
-  /* Yellow ring on black; the inner ink ring keeps it crisp. */
-  --home-focus-dark: 0 0 0 2px var(--home-ink), 0 0 0 4px var(--home-accent);
-  --home-focus-light: 0 0 0 2px var(--home-paper), 0 0 0 4px var(--home-ink);
-}
-
+   The --home-* tokens and the dark header come from styles/campus.css. */
 .home {
   background: var(--home-paper);
   color: var(--home-ink);
@@ -22,62 +8,9 @@
   padding-bottom: var(--space-8);
 }
 
-/* ---- Header on "/" ---- */
-.top-bar--home {
-  background: var(--home-ink);
-  border-bottom-color: #2a2a2a;
-  color: var(--home-paper);
-  --focus-ring: var(--home-focus-dark);
-}
-
+/* The header lines up with the wider homepage grid. */
 .top-bar--home .top-bar__inner {
   max-width: var(--home-max);
-}
-
-/* The small header wordmark stays secondary to the hero. */
-.top-bar--home .top-bar__wordmark {
-  color: rgba(255, 255, 255, 0.82);
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-bold);
-}
-
-.top-bar--home .top-bar__link {
-  color: rgba(255, 255, 255, 0.82);
-}
-
-.top-bar--home .top-bar__link:hover {
-  color: var(--home-paper);
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.top-bar--home .top-bar__link--active,
-.top-bar--home .top-bar__link--active:hover {
-  color: var(--home-ink);
-  background: var(--home-accent);
-}
-
-.top-bar--home .btn--ghost {
-  color: var(--home-paper);
-}
-
-.top-bar--home .btn--ghost:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.top-bar--home .btn--secondary {
-  color: var(--home-ink);
-  background: var(--home-paper);
-  border-color: var(--home-paper);
-}
-
-/* The demo switcher keeps its light pill; keep its text dark. */
-.top-bar--home .user-switcher {
-  color: var(--color-text);
-}
-
-/* The switcher's menu is a light surface: use the dark ring there. */
-.top-bar--home .user-switcher__menu {
-  --focus-ring: var(--home-focus-light);
 }
 
 /* ---- Hero ---- */

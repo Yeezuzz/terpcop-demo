@@ -1,0 +1,168 @@
+/* Campus theme: near-black, white and Maryland yellow.
+   Used on the homepage, Sell and My pickups. It is scoped to the header
+   modifier and the main-area modifier that App.tsx sets on those routes, so
+   listing detail, drops and sign-in keep the global warm-neutral theme and
+   the global tokens in tokens.css stay unchanged. */
+.top-bar--campus,
+.site-main--campus {
+  --home-ink: #111111;
+  --home-paper: #ffffff;
+  --home-accent: #ffd200;
+  --home-accent-tint: #fff3bf;
+  --home-muted: #5a5a5a;
+  --home-max: 1280px;
+  /* Yellow ring on black; the inner ink ring keeps it crisp. */
+  --home-focus-dark: 0 0 0 2px var(--home-ink), 0 0 0 4px var(--home-accent);
+  --home-focus-light: 0 0 0 2px var(--home-paper), 0 0 0 4px var(--home-ink);
+}
+
+/* ---- Header ---- */
+.top-bar--campus {
+  background: var(--home-ink);
+  border-bottom-color: #2a2a2a;
+  color: var(--home-paper);
+  --focus-ring: var(--home-focus-dark);
+}
+
+/* The small header wordmark stays secondary to page titles and the hero. */
+.top-bar--campus .top-bar__wordmark {
+  color: rgba(255, 255, 255, 0.82);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-bold);
+}
+
+.top-bar--campus .top-bar__link {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.top-bar--campus .top-bar__link:hover {
+  color: var(--home-paper);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Ink text on yellow; never white on yellow. */
+.top-bar--campus .top-bar__link--active,
+.top-bar--campus .top-bar__link--active:hover {
+  color: var(--home-ink);
+  background: var(--home-accent);
+}
+
+.top-bar--campus .btn--ghost {
+  color: var(--home-paper);
+}
+
+.top-bar--campus .btn--ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.top-bar--campus .btn--secondary {
+  color: var(--home-ink);
+  background: var(--home-paper);
+  border-color: var(--home-paper);
+}
+
+/* The demo switcher keeps its light pill; keep its text dark. */
+.top-bar--campus .user-switcher {
+  color: var(--color-text);
+}
+
+/* The switcher's menu is a light surface: use the dark ring there. */
+.top-bar--campus .user-switcher__menu {
+  --focus-ring: var(--home-focus-light);
+}
+
+/* ---- Page area (Sell, My pickups, pickup card) ----
+   Remapping the shared tokens restyles these screens without touching their
+   own stylesheets. Error red (--color-primary-text) is kept for meaning. */
+.site-main--campus {
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f3f3f3;
+  --color-text: #111111;
+  --color-text-muted: #555555; /* 7.5:1 on white */
+  --color-border: #e2e2e2;
+  --color-border-strong: #c4c4c4;
+  --color-border-input: #767676; /* 4.5:1 on white */
+  --color-neutral-pill-bg: #eeeeee;
+  --color-primary: #111111;
+  --color-primary-hover: #333333;
+  --color-primary-pressed: #000000;
+  --color-on-primary: #ffffff;
+  --focus-ring-color: #111111;
+  --focus-ring: var(--home-focus-light);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+/* Page title band: a full-width black strip with heavy white type and a
+   short yellow rule, echoing the homepage hero. */
+.site-main--campus .page-header {
+  position: relative;
+  margin-bottom: var(--space-5);
+  padding: var(--space-6) 0 var(--space-6);
+  background: var(--home-ink);
+  /* Paint the band edge to edge while the text stays in the container. */
+  box-shadow: 0 0 0 100vmax var(--home-ink);
+  clip-path: inset(0 -100vmax);
+  color: var(--home-paper);
+  --focus-ring: var(--home-focus-dark);
+}
+
+.site-main--campus .page-header h1 {
+  color: var(--home-paper);
+  font-size: clamp(2.25rem, 1.6rem + 2.6vw, 3.5rem);
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.site-main--campus .page-header h1::after {
+  content: '';
+  display: block;
+  width: 3rem;
+  height: 4px;
+  margin-top: var(--space-3);
+  border-radius: 2px;
+  background: var(--home-accent);
+}
+
+.site-main--campus .page-header__eyebrow {
+  color: var(--home-accent);
+}
+
+/* Let the larger title use the full width; keep body text readable. */
+.site-main--campus .page-header__text {
+  max-width: none;
+}
+
+.site-main--campus .page-header__description {
+  max-width: 60ch;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.site-main--campus .page-header .btn--secondary {
+  color: var(--home-ink);
+  background: var(--home-paper);
+  border-color: var(--home-paper);
+}
+
+/* Section and step headings pick up the heavier campus type. */
+.site-main--campus .sell-step__title,
+.site-main--campus .pickup-section__heading {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* Yellow for selection: chosen options and counts. */
+.site-main--campus .sell-option__input:checked + .sell-option__label {
+  background: var(--home-accent-tint);
+}
+
+.site-main--campus .sell-step__count {
+  color: var(--home-ink);
+}
+
+.site-main--campus .pickup-section__count {
+  background: var(--home-accent);
+  color: var(--home-ink);
+}
