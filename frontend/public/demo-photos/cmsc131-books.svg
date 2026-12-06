@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Illustration: textbook bundle">
+<rect width="800" height="600" fill="#e6e1f0"/>
+<ellipse cx="400" cy="520" rx="250" ry="26" fill="#000" opacity="0.10"/>
+
+<rect x="210" y="410" width="380" height="80" rx="8" fill="#c7302c"/>
+<rect x="210" y="410" width="380" height="14" fill="#a12623"/>
+<text x="400" y="468" text-anchor="middle" fill="#fff" font-size="30" font-family="system-ui, Segoe UI, Arial, sans-serif" font-weight="800">CMSC131</text>
+<rect x="235" y="320" width="340" height="88" rx="8" fill="#2c5aa0"/>
+<text x="405" y="375" text-anchor="middle" fill="#fff" font-size="26" font-family="system-ui, Segoe UI, Arial, sans-serif" font-weight="800">JAVA</text>
+<rect x="250" y="235" width="300" height="84" rx="8" fill="#e8b23a"/>
+<text x="400" y="288" text-anchor="middle" fill="#3a2a00" font-size="24" font-family="system-ui, Segoe UI, Arial, sans-serif" font-weight="800">OOP</text>
+<rect x="560" y="245" width="8" height="64" fill="#fff" opacity="0.6"/>
+<g font-family="system-ui, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">
+<rect x="604" y="556" width="180" height="30" rx="15" fill="#fff" opacity="0.85"/>
+<text x="694" y="577" text-anchor="middle" fill="#444">ILLUSTRATION</text>
+</g>
+</svg>

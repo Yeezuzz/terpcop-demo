@@ -30,7 +30,8 @@ import { getProfile } from '../session';
 import { createSeed, type MockDatabase } from './seed';
 
 // v2: campus marketplace seed. Older saved merch data is ignored.
-export const STORAGE_KEY = 'terpcop-mock-v2';
+// v3: seed listings gained bundled demo photos.
+export const STORAGE_KEY = 'terpcop-mock-v3';
 
 // ---- storage ----
 

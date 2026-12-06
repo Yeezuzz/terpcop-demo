@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Illustration: graphing calculator">
+<rect width="800" height="600" fill="#dfe7ef"/>
+<ellipse cx="400" cy="520" rx="250" ry="26" fill="#000" opacity="0.10"/>
+
+<rect x="290" y="70" width="220" height="450" rx="34" fill="#20242c"/>
+<rect x="312" y="100" width="176" height="150" rx="10" fill="#9fb39a"/>
+<path d="M330 210 l30 -40 l25 25 l30 -55 l40 70" fill="none" stroke="#2f3d2c" stroke-width="5"/>
+<text x="400" y="278" text-anchor="middle" fill="#c9ced8" font-size="16" font-family="system-ui, Segoe UI, Arial, sans-serif" font-weight="800">TI-84 Plus</text>
+<rect x="318" y="300" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="362" y="300" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="406" y="300" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="450" y="300" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="494" y="300" width="32" height="24" rx="6" fill="#2f6fd6"/><rect x="318" y="338" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="362" y="338" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="406" y="338" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="450" y="338" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="494" y="338" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="318" y="376" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="362" y="376" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="406" y="376" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="450" y="376" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="494" y="376" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="318" y="414" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="362" y="414" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="406" y="414" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="450" y="414" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="494" y="414" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="318" y="452" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="362" y="452" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="406" y="452" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="450" y="452" width="32" height="24" rx="6" fill="#3a3f4b"/><rect x="494" y="452" width="32" height="24" rx="6" fill="#3a3f4b"/>
+<g font-family="system-ui, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">
+<rect x="604" y="556" width="180" height="30" rx="15" fill="#fff" opacity="0.85"/>
+<text x="694" y="577" text-anchor="middle" fill="#444">ILLUSTRATION</text>
+</g>
+</svg>

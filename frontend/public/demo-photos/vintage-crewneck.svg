@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Illustration: vintage Maryland crewneck">
+<rect width="800" height="600" fill="#ece6dd"/>
+<ellipse cx="400" cy="520" rx="250" ry="26" fill="#000" opacity="0.10"/>
+
+<path d="M270 130 L150 440 L215 460 L300 250" fill="#9a9a98" stroke="#000" stroke-opacity="0.15" stroke-width="3"/>
+<path d="M530 130 L650 440 L585 460 L500 250" fill="#9a9a98" stroke="#000" stroke-opacity="0.15" stroke-width="3"/>
+<path d="M270 130 L360 110 Q400 140 440 110 L530 130 L500 490 L300 490 Z" fill="#9a9a98" stroke="#000" stroke-opacity="0.15" stroke-width="3"/>
+<rect x="300" y="470" width="200" height="22" fill="#7d7d7b"/><path d="M360 112 Q400 150 440 112" fill="none" stroke="#7d7d7b" stroke-opacity="1" stroke-width="10"/>
+<text x="400" y="290" text-anchor="middle" fill="#c8102e" font-size="44" font-family="system-ui, Segoe UI, Arial, sans-serif" font-weight="800">MARYLAND</text>
+<g font-family="system-ui, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">
+<rect x="604" y="556" width="180" height="30" rx="15" fill="#fff" opacity="0.85"/>
+<text x="694" y="577" text-anchor="middle" fill="#444">ILLUSTRATION</text>
+</g>
+</svg>

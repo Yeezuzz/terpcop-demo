@@ -325,7 +325,7 @@ a.storefront-drop-card:hover .storefront-drop-card__title {
 
 .storefront-card-skeleton__photo {
   width: 100%;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 4 / 3;
   border-radius: var(--radius-md);
 }
 

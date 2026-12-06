@@ -28,6 +28,10 @@ function at(base: Date, dayOffset: number, hour: number, minute = 0): string {
   return date.toISOString();
 }
 
+// Bundled demo images in public/demo-photos (see SOURCES.md there). They are
+// served locally so the demo works offline.
+const photo = (file: string) => `/demo-photos/${file}`;
+
 export function createSeed(now: Date = new Date()): MockDatabase {
   const createdAt = (minutesAgo: number) =>
     new Date(now.getTime() - minutesAgo * 60_000).toISOString();
@@ -47,6 +51,7 @@ export function createSeed(now: Date = new Date()): MockDatabase {
     {
       ...base,
       id: 'listing-ti84',
+      photos: [photo('ti84.svg')],
       sellerId: SAM,
       title: 'TI-84 Plus graphing calculator',
       description: 'Works perfectly, new batteries. Great for MATH140 and STAT400.',
@@ -60,6 +65,7 @@ export function createSeed(now: Date = new Date()): MockDatabase {
     {
       ...base,
       id: 'listing-mini-fridge',
+      photos: [photo('mini-fridge.svg')],
       sellerId: SAM,
       title: 'Mini fridge, 3.2 cu ft',
       description: 'Fits under a dorm desk. Moving out, must go before finals end.',
@@ -73,6 +79,7 @@ export function createSeed(now: Date = new Date()): MockDatabase {
     {
       ...base,
       id: 'listing-cmsc131-books',
+      photos: [photo('cmsc131-books.svg')],
       sellerId: SAM,
       title: 'CMSC131 textbook bundle',
       description: 'Intro Java textbook plus printed lecture notes. Some highlighting.',
@@ -86,6 +93,7 @@ export function createSeed(now: Date = new Date()): MockDatabase {
     {
       ...base,
       id: 'listing-desk-lamp',
+      photos: [photo('desk-lamp.svg')],
       sellerId: SAM,
       title: 'Desk lamp with USB port',
       description: 'LED desk lamp, three brightness levels, USB charging port in the base.',
@@ -99,6 +107,7 @@ export function createSeed(now: Date = new Date()): MockDatabase {
     {
       ...base,
       id: 'listing-switch-controller',
+      photos: [photo('switch-controller.svg')],
       sellerId: ALEX,
       title: 'Nintendo Switch Pro Controller',
       description: 'Original controller, charges over USB-C. Comes with cable.',
@@ -112,6 +121,7 @@ export function createSeed(now: Date = new Date()): MockDatabase {
     {
       ...base,
       id: 'listing-terps-hoodie',
+      photos: [photo('terps-hoodie.svg')],
       sellerId: ALEX,
       title: 'Terps football hoodie, size L',
       description: 'Black hoodie from the 2025 homecoming game. Barely worn.',
@@ -126,6 +136,7 @@ export function createSeed(now: Date = new Date()): MockDatabase {
     {
       ...base,
       id: 'listing-bean-bag',
+      photos: [photo('bean-bag.svg')],
       sellerId: ALEX,
       title: 'Bean bag chair',
       description: 'Big navy bean bag. Free to anyone who can carry it.',
@@ -139,6 +150,7 @@ export function createSeed(now: Date = new Date()): MockDatabase {
     {
       ...base,
       id: 'listing-road-bike',
+      photos: [photo('road-bike.svg')],
       sellerId: BLAKE,
       title: 'Road bike, 54 cm frame',
       description: 'Aluminum road bike, recently tuned. Lock included.',
@@ -152,6 +164,7 @@ export function createSeed(now: Date = new Date()): MockDatabase {
     {
       ...base,
       id: 'listing-testudo-bobblehead',
+      photos: [photo('testudo-bobblehead.svg')],
       sellerId: BLAKE,
       title: 'Signed Testudo bobblehead',
       description: 'Limited stadium giveaway, signed by the Testudo mascot team. Box included.',
@@ -165,6 +178,7 @@ export function createSeed(now: Date = new Date()): MockDatabase {
     {
       ...base,
       id: 'listing-plant-kit',
+      photos: [photo('plant-kit.svg')],
       sellerId: BLAKE,
       title: 'Plant starter kit',
       description: 'Three pothos cuttings in pots. Easy to keep alive in a dorm.',
@@ -178,6 +192,7 @@ export function createSeed(now: Date = new Date()): MockDatabase {
     {
       ...base,
       id: 'listing-vintage-crewneck',
+      photos: [photo('vintage-crewneck.svg')],
       sellerId: SAM,
       title: 'Vintage Maryland Terrapins crewneck',
       description: '90s-era red crewneck with the classic Testudo print. Some fading on the cuffs, still warm.',
@@ -192,6 +207,7 @@ export function createSeed(now: Date = new Date()): MockDatabase {
     {
       ...base,
       id: 'listing-gold-rush-tee',
+      photos: [photo('gold-rush-tee.svg')],
       sellerId: SAM,
       title: 'Gold Rush 2025 tee, size M',
       description: "Official Gold Rush giveaway shirt from the 2025-26 men's basketball season. Worn twice, no stains.",
