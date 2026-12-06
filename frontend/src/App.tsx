@@ -10,6 +10,7 @@ import { signOutDemo, useCurrentUser } from './session';
 import { safeNextPath, SIGN_IN_PATH, signInHref } from './signInRedirect';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
+const WelcomePage = lazy(() => import('./pages/WelcomePage'));
 const DropPage = lazy(() => import('./pages/DropPage'));
 const ListingPage = lazy(() => import('./pages/ListingPage'));
 const SellPage = lazy(() => import('./pages/SellPage'));
@@ -19,7 +20,7 @@ const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 // Routes that use the black, white and yellow campus theme.
 function isCampusPath(pathname: string): boolean {
-  return pathname === '/' || pathname === '/sell' || pathname === '/pickups' || pathname.startsWith('/pickups/');
+  return ['/', '/welcome', '/sell', '/pickups', SIGN_IN_PATH].includes(pathname) || pathname.startsWith('/pickups/');
 }
 
 type DbStatus = 'checking' | 'connected' | 'offline';
@@ -64,7 +65,10 @@ function Footer() {
   return (
     <footer className="site-footer">
       <div className="container site-footer__inner">
-        <p className="muted">{isLiveDemo ? 'Live local demo' : 'Mock demo data'} · Payment happens in person at pickup.</p>
+        <p className="muted">
+          {isLiveDemo ? 'Live local demo' : 'Mock demo data'} · Payment happens in person at pickup ·{' '}
+          <Link to="/welcome">About TerpCop</Link>
+        </p>
         <div className="site-footer__tools">
           <DbStatusDot />
           {!isLiveDemo && <button type="button" className="btn btn--ghost site-footer__reset" onClick={handleReset}>
@@ -104,6 +108,9 @@ function TopBar() {
           {!isLiveDemo && <NavLink to="/pickups" className={navClass}>
             My pickups
           </NavLink>}
+          <NavLink to="/welcome" className={navClass}>
+            About
+          </NavLink>
         </nav>
         {isLiveDemo ? (
           user.id !== 'signed-out' ? (
@@ -154,6 +161,7 @@ function AppRoutes() {
       <Suspense fallback={<p className="container page-loading">Loading…</p>}>
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/welcome" element={<WelcomePage />} />
           <Route path="/drops/:dropId" element={<DropPage />} />
           <Route path="/listings/:listingId" element={<ListingPage />} />
           <Route path={SIGN_IN_PATH} element={<SignInRoute />} />
