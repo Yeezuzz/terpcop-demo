@@ -33,6 +33,7 @@ function capitalize(text: string): string {
 export default function ListingPage() {
   const { listingId = '' } = useParams();
   const user = useCurrentUser();
+  const location = useLocation();
   const [result, setResult] = useState<LoadResult | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [manageError, setManageError] = useState('');
@@ -219,6 +220,20 @@ export default function ListingPage() {
         <div className="listing-page-action">
           {listing.commerceListingId === null ? (
             <p className="muted">Live commerce is unavailable for this catalog listing.</p>
+          ) : user.id === 'signed-out' ? (
+            // Signed-out visitors can browse; acting needs an account. After
+            // sign-in they return here and still have to click to act.
+            <div className="listing-page-sign-in">
+              <p className="muted">
+                Sign in to {listing.mode === 'auction' ? 'bid on' : listing.mode === 'free' ? 'claim' : 'buy'} this item.
+              </p>
+              <Link
+                to={signInHref(`${location.pathname}${location.search}`)}
+                className={buttonClassName('primary', true)}
+              >
+                {listing.mode === 'auction' ? 'Sign in to bid' : listing.mode === 'free' ? 'Sign in to claim' : 'Sign in to buy'}
+              </Link>
+            </div>
           ) : listing.mode === 'auction' ? (
             <BidPanel
               key={listing.id}

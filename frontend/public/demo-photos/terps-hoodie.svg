@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Illustration: Terps football hoodie">
+<rect width="800" height="600" fill="#e8e3da"/>
+<ellipse cx="400" cy="520" rx="250" ry="26" fill="#000" opacity="0.10"/>
+
+<path d="M270 130 L150 440 L215 460 L300 250" fill="#c8102e" stroke="#000" stroke-opacity="0.15" stroke-width="3"/>
+<path d="M530 130 L650 440 L585 460 L500 250" fill="#c8102e" stroke="#000" stroke-opacity="0.15" stroke-width="3"/>
+<path d="M270 130 L360 110 Q400 140 440 110 L530 130 L500 490 L300 490 Z" fill="#c8102e" stroke="#000" stroke-opacity="0.15" stroke-width="3"/>
+<path d="M340 120 Q400 60 460 120 L450 170 Q400 140 350 170 Z" fill="#c8102e" stroke="#000" stroke-opacity="0.15" stroke-width="3"/><line x1="380" y1="160" x2="375" y2="230" stroke="#fff" stroke-width="5"/><line x1="420" y1="160" x2="425" y2="230" stroke="#fff" stroke-width="5"/><path d="M320 380 L480 380 L460 450 L340 450 Z" fill="#000" opacity="0.12"/>
+<text x="400" y="300" text-anchor="middle" fill="#fff" font-size="54" font-family="system-ui, Segoe UI, Arial, sans-serif" font-weight="800">TERPS</text>
+<g font-family="system-ui, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">
+<rect x="604" y="556" width="180" height="30" rx="15" fill="#fff" opacity="0.85"/>
+<text x="694" y="577" text-anchor="middle" fill="#444">ILLUSTRATION</text>
+</g>
+</svg>

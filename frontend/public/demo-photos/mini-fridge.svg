@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Illustration: mini fridge">
+<rect width="800" height="600" fill="#e9e4dc"/>
+<ellipse cx="400" cy="520" rx="250" ry="26" fill="#000" opacity="0.10"/>
+
+<rect x="275" y="90" width="250" height="420" rx="22" fill="#f7f7f5" stroke="#c9c6bf" stroke-width="4"/>
+<line x1="275" y1="200" x2="525" y2="200" stroke="#c9c6bf" stroke-width="4"/>
+<rect x="490" y="120" width="12" height="55" rx="6" fill="#9a968e"/>
+<rect x="490" y="225" width="12" height="110" rx="6" fill="#9a968e"/>
+<rect x="300" y="505" width="40" height="14" rx="4" fill="#6f6c66"/>
+<rect x="460" y="505" width="40" height="14" rx="4" fill="#6f6c66"/>
+<g font-family="system-ui, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">
+<rect x="604" y="556" width="180" height="30" rx="15" fill="#fff" opacity="0.85"/>
+<text x="694" y="577" text-anchor="middle" fill="#444">ILLUSTRATION</text>
+</g>
+</svg>

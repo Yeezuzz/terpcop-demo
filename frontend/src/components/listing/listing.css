@@ -335,3 +335,9 @@
 .bid-panel-note-line {
   display: flex;
 }
+
+.listing-page-sign-in {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}

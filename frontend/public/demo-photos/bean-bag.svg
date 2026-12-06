@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Illustration: bean bag chair">
+<rect width="800" height="600" fill="#e3ece8"/>
+<ellipse cx="400" cy="520" rx="250" ry="26" fill="#000" opacity="0.10"/>
+
+<path d="M210 470 Q180 330 290 250 Q380 190 470 230 Q600 280 600 420 Q600 500 400 505 Q220 505 210 470 Z" fill="#5b6c8f"/>
+<path d="M300 300 Q380 260 470 300" fill="none" stroke="#fff" stroke-opacity="0.18" stroke-width="10" stroke-linecap="round"/>
+<path d="M260 420 Q400 380 560 420" fill="none" stroke="#000" stroke-opacity="0.15" stroke-width="8" stroke-linecap="round"/>
+<g font-family="system-ui, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">
+<rect x="604" y="556" width="180" height="30" rx="15" fill="#fff" opacity="0.85"/>
+<text x="694" y="577" text-anchor="middle" fill="#444">ILLUSTRATION</text>
+</g>
+</svg>
