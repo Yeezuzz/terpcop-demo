@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Illustration: Testudo bobblehead">
+<rect width="800" height="600" fill="#f0e9d6"/>
+<ellipse cx="400" cy="520" rx="250" ry="26" fill="#000" opacity="0.10"/>
+
+<rect x="300" y="450" width="200" height="50" rx="10" fill="#c8102e"/>
+<text x="400" y="484" text-anchor="middle" fill="#fff" font-size="22" font-family="system-ui, Segoe UI, Arial, sans-serif" font-weight="800">TERPS</text>
+<ellipse cx="400" cy="400" rx="110" ry="60" fill="#3f6b2f"/>
+<path d="M310 400 Q400 330 490 400" fill="none" stroke="#2c4d20" stroke-width="6"/>
+<rect x="385" y="300" width="30" height="60" fill="#8bbf5a"/>
+<circle cx="400" cy="230" r="100" fill="#8bbf5a"/>
+<circle cx="365" cy="215" r="18" fill="#fff"/><circle cx="435" cy="215" r="18" fill="#fff"/>
+<circle cx="370" cy="218" r="9" fill="#111"/><circle cx="430" cy="218" r="9" fill="#111"/>
+<path d="M360 270 Q400 300 440 270" fill="none" stroke="#2c4d20" stroke-width="6" stroke-linecap="round"/>
+<path d="M480 300 l20 -10 l-5 22 Z" fill="#ffd200"/>
+<g font-family="system-ui, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">
+<rect x="604" y="556" width="180" height="30" rx="15" fill="#fff" opacity="0.85"/>
+<text x="694" y="577" text-anchor="middle" fill="#444">ILLUSTRATION</text>
+</g>
+</svg>

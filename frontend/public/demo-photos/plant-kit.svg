@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Illustration: plant starter kit">
+<rect width="800" height="600" fill="#e2eddf"/>
+<ellipse cx="400" cy="520" rx="250" ry="26" fill="#000" opacity="0.10"/>
+
+<path d="M230 380 L330 380 L315 490 L245 490 Z" fill="#c46a3c"/>
+<path d="M280 380 Q270 300 220 290 Q260 320 280 380" fill="#3f8f3a"/>
+<path d="M280 380 Q300 280 350 270 Q300 320 285 380" fill="#55a84c"/>
+<path d="M360 360 L460 360 L445 490 L375 490 Z" fill="#d07a48"/>
+<path d="M410 360 Q400 290 360 270 Q400 290 412 360" fill="#3f8f3a"/>
+<path d="M410 360 Q430 260 470 250 Q430 300 414 360" fill="#55a84c"/>
+<rect x="490" y="300" width="110" height="160" rx="8" fill="#fff" stroke="#c9c6bf" stroke-width="3"/>
+<circle cx="545" cy="355" r="28" fill="#ffd200"/>
+<text x="545" y="425" text-anchor="middle" fill="#3f8f3a" font-size="20" font-family="system-ui, Segoe UI, Arial, sans-serif" font-weight="800">SEEDS</text>
+<g font-family="system-ui, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">
+<rect x="604" y="556" width="180" height="30" rx="15" fill="#fff" opacity="0.85"/>
+<text x="694" y="577" text-anchor="middle" fill="#444">ILLUSTRATION</text>
+</g>
+</svg>

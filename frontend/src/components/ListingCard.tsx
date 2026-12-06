@@ -9,7 +9,8 @@ interface ListingCardProps {
   summary: ListingSummary;
 }
 
-// Photo, title, size, and exactly one price line. Links to the listing page.
+// Photo, title, and exactly one price line (plus a size tag for clothing).
+// The whole card is one link to the listing page.
 export default function ListingCard({ summary }: ListingCardProps) {
   const { listing, auction } = summary;
   const inactive =
@@ -19,13 +20,13 @@ export default function ListingCard({ summary }: ListingCardProps) {
 
   return (
     <Link to={`/listings/${listing.id}`} className="listing-card">
-      <ListingPhoto listing={listing} decorative>
+      <ListingPhoto listing={listing} decorative placeholder="icon">
         {inactive && <StatusPill status={inactive} className="listing-card__badge" />}
       </ListingPhoto>
       <h3 className="listing-card__title">{listing.title}</h3>
       <div className="listing-card__meta">
         <Price listing={listing} auction={auction} />
-        <SizeBadge size={listing.size} />
+        {listing.size && <SizeBadge size={listing.size} />}
       </div>
     </Link>
   );

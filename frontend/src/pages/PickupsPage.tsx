@@ -116,7 +116,7 @@ export default function PickupsPage() {
                 body="Claim a free item, reserve one, or win an auction. Your pickup card shows up here."
                 action={
                   <Link to="/" className={buttonClassName('secondary')}>
-                    Browse drops
+                    Browse listings
                   </Link>
                 }
               />

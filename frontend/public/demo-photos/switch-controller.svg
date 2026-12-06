@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Illustration: Switch Pro controller">
+<rect width="800" height="600" fill="#dde8e3"/>
+<ellipse cx="400" cy="520" rx="250" ry="26" fill="#000" opacity="0.10"/>
+
+<path d="M250 250 Q260 190 330 190 L470 190 Q540 190 550 250 L590 420 Q600 470 550 470 Q520 470 500 430 L470 380 L330 380 L300 430 Q280 470 250 470 Q200 470 210 420 Z" fill="#26282c"/>
+<circle cx="320" cy="270" r="30" fill="#44474d"/><circle cx="320" cy="270" r="18" fill="#1a1b1e"/>
+<circle cx="450" cy="330" r="30" fill="#44474d"/><circle cx="450" cy="330" r="18" fill="#1a1b1e"/>
+<circle cx="490" cy="245" r="11" fill="#6d7179"/><circle cx="515" cy="270" r="11" fill="#6d7179"/>
+<circle cx="465" cy="270" r="11" fill="#6d7179"/><circle cx="490" cy="295" r="11" fill="#6d7179"/>
+<path d="M340 320 h22 v-22 h16 v22 h22 v16 h-22 v22 h-16 v-22 h-22 Z" fill="#44474d"/>
+<g font-family="system-ui, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">
+<rect x="604" y="556" width="180" height="30" rx="15" fill="#fff" opacity="0.85"/>
+<text x="694" y="577" text-anchor="middle" fill="#444">ILLUSTRATION</text>
+</g>
+</svg>
