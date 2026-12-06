@@ -26,23 +26,25 @@ export default function PickupFields({ values, errors, onChange }: PickupFieldsP
         name="pickupLocation"
         label="Pickup spot"
         error={errors.pickupLocation}
-        hint="Public campus spots only. Payment happens in person at pickup."
+        hint="Choose a public meeting spot. Payment happens in person at pickup."
       >
         {(control) => (
-          <select
-            {...control}
-            className="select"
-            value={values.pickupLocation}
-            required
-            onChange={(event) => onChange({ pickupLocation: event.target.value })}
-          >
-            <option value="">Pick a spot</option>
-            {PICKUP_SPOTS.map((spot) => (
-              <option key={spot} value={spot}>
-                {spot}
-              </option>
-            ))}
-          </select>
+          <>
+            <input
+              {...control}
+              className="input"
+              type="text"
+              list="sell-pickup-spots"
+              value={values.pickupLocation}
+              maxLength={200}
+              required
+              placeholder="Choose a suggestion or enter a location"
+              onChange={(event) => onChange({ pickupLocation: event.target.value })}
+            />
+            <datalist id="sell-pickup-spots">
+              {PICKUP_SPOTS.map((spot) => <option key={spot} value={spot} />)}
+            </datalist>
+          </>
         )}
       </SellField>
 

@@ -1,5 +1,10 @@
 ﻿# Repository Guidelines
 
+## Planning Context
+
+- Start TerpCop planning and implementation with `docs/project-plan.md`. It consolidates the earlier planning chats, current handoffs, and unresolved decisions; consult the original chats only when needed to resolve a specific gap.
+- Keep that brief concise and current after meaningful decisions or handoffs. Verify implementation against the owning code; historical plans and reported checks may be stale.
+
 ## Project Structure
 
 - `frontend/src/` contains the React and TypeScript UI; `frontend/public/` contains static assets. Vite and ESLint configuration are in `frontend/`.

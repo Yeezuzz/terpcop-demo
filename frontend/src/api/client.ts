@@ -49,9 +49,7 @@ export function getListing(listingId: string): Promise<ListingDetails> {
   return isLiveDemo ? live.getListing(listingId) : mock.getListing(listingId, getCurrentUserId());
 }
 
-// POST /api/drafts (multipart photo)
-// If live drafting fails, this resolves with the saved fallback draft
-// (source: 'saved') instead of throwing, so the sell flow can continue.
+// Live publishing uses the saved example until photo analysis is connected.
 export async function draftFromPhoto(file: File): Promise<ListingDraft> {
   if (isLiveDemo) return mock.savedDraft();
   try {
@@ -113,31 +111,28 @@ export function resetDemoData(): void {
   mock.resetMockData();
 }
 
-// Turns an uploaded photo into a small JPEG data URL so it fits in the mock's
-// localStorage. With the real backend the photo is uploaded instead.
-export function preparePhoto(file: File, maxSide = 720): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
+// Bound each local JPEG so a ten-photo gallery fits a fresh browser mock store.
+export async function preparePhoto(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
     const image = new Image();
-    image.onload = () => {
-      const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(image.width * scale));
-      canvas.height = Math.max(1, Math.round(image.height * scale));
-      const context = canvas.getContext('2d');
-      if (!context) {
-        URL.revokeObjectURL(url);
-        reject(new Error('Could not read the photo.'));
-        return;
-      }
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL('image/jpeg', 0.78));
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('That file is not an image we can read.'));
-    };
     image.src = url;
-  });
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context || !image.naturalWidth || !image.naturalHeight) throw new Error('Unreadable image.');
+    for (const maxSide of [960, 720, 512, 320]) {
+      const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const jpeg = canvas.toDataURL('image/jpeg', 0.76);
+      if (jpeg.startsWith('data:image/jpeg;base64,') && jpeg.length <= 180_000) return jpeg;
+    }
+    throw new Error('Could not prepare the photo.');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

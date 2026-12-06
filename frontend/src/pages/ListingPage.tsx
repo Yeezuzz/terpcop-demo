@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { getListing } from '../api/client';
 import { buttonClassName } from '../components/buttonStyles';
 import Button from '../components/Button';
-import ListingPhoto from '../components/ListingPhoto';
+import ListingGallery from '../components/ListingGallery';
 import PageHeader from '../components/PageHeader';
 import SizeBadge from '../components/SizeBadge';
 import StatusPill from '../components/StatusPill';
@@ -131,7 +131,7 @@ export default function ListingPage() {
         </div>
 
         <div className="listing-page-media">
-          <ListingPhoto listing={listing} loading="eager" />
+          <ListingGallery key={listing.id} listing={listing} />
         </div>
 
         <div className="listing-page-facts">
@@ -149,6 +149,7 @@ export default function ListingPage() {
               <dt>Pickup window</dt>
               <dd>{listing.pickupWindowStart ? pickupWindow : 'Shared in the pickup card'}</dd>
             </div>
+            <div><dt>Category</dt><dd>{capitalize(listing.category)}</dd></div>
             <div>
               <dt>Size</dt>
               <dd>{listing.size ?? 'No size'}</dd>

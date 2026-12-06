@@ -18,6 +18,7 @@ function fillFor(id: string): string {
 interface ListingPhotoProps {
   listing: Pick<Listing, 'id' | 'title' | 'photos'>;
   // Use 'eager' for the main photo on a detail page.
+  photoIndex?: number;
   loading?: 'lazy' | 'eager';
   className?: string;
   // Set when the item's title is already shown next to the photo (cards),
@@ -32,11 +33,12 @@ interface ListingPhotoProps {
 export default function ListingPhoto({
   listing,
   loading = 'lazy',
+  photoIndex = 0,
   className,
   decorative = false,
   children,
 }: ListingPhotoProps) {
-  const photo = listing.photos[0];
+  const photo = listing.photos[photoIndex];
   return (
     <div className={['listing-photo', className].filter(Boolean).join(' ')}>
       {photo ? (

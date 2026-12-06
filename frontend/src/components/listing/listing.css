@@ -62,6 +62,7 @@
 
 .listing-page-description {
   max-width: 60ch;
+  white-space: pre-line;
 }
 
 .listing-page-dl {
