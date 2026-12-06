@@ -24,18 +24,16 @@ export default function HomePage() {
   return (
     <div className="container storefront-page">
       <div className="storefront-intro">
-        <h1 className="storefront-intro__title">{isLiveDemo ? 'The UMD student marketplace' : 'Find the UMD merch you missed.'}</h1>
+        <h1 className="storefront-intro__title">The UMD student marketplace</h1>
         <p className="muted">
-          {isLiveDemo
-            ? 'Browse electronics, textbooks, furniture, and clothing. Buy, bid, or claim and meet on campus.'
-            : 'Shop by the campus event it came from. Claim, reserve, or bid, then pick it up on campus and pay in person.'}
+          Browse electronics, textbooks, furniture, and clothing. Buy, bid, or claim and meet on campus.
         </p>
       </div>
 
       {drops.status === 'loading' && <FeaturedDropSkeleton />}
       {featured && <FeaturedDrop drop={featured} />}
 
-      {!isLiveDemo && <section className="storefront-section" aria-labelledby="past-drops-heading">
+      {!isLiveDemo && pastDrops.length > 0 && <section className="storefront-section" aria-labelledby="past-drops-heading">
         <h2 id="past-drops-heading" className="storefront-section__title">
           Past drops
         </h2>
@@ -96,7 +94,7 @@ export default function HomePage() {
             <EmptyState
               title="Nothing listed right now"
               headingLevel={3}
-              body={isLiveDemo ? 'Have an item to sell or give away? List it for a classmate.' : 'Have UMD merch you no longer wear? List it for a classmate.'}
+              body="Have an item to sell or give away? List it for a classmate."
               action={
                 <Link to="/sell" className={buttonClassName('secondary')}>
                   Sell an item
