@@ -114,7 +114,7 @@ function summary(row: CatalogRow): ListingSummary {
     id: catalogId(row.id), commerceListingId: row.commerce_listing_id,
     catalogStatus: row.status, sellerId: catalogId(row.seller_id),
     title: row.title, description: row.description ?? '',
-    category: CATEGORIES.find((category) => category === row.category.toLowerCase()) ?? 'other',
+    category: CATEGORIES.find((category) => category.toLowerCase() === row.category?.toLowerCase()) ?? (row.category || 'Other'),
     condition: CONDITIONS.find((condition) => condition === row.condition.toLowerCase()) ?? 'good',
     mode, price: mode === 'free' ? null : row.price_cents === null ? Number(row.asking_price) : row.price_cents / 100,
     status, isDemo: false, photos: [], size: null, dropId: null,

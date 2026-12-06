@@ -27,15 +27,31 @@ export interface Drop {
 }
 
 export const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
-export type Size = (typeof SIZES)[number];
+// Listings can also carry numeric clothing and shoe sizes.
+export type Size = string;
+
+export const CATEGORY_GROUPS = {
+  'Home & Garden': ['Furniture', 'Household', 'Garden', 'Appliances', 'Tools', 'Home Improvement Supplies'],
+  Entertainment: ['Books, Movies & Music', 'Video Games'],
+  'Clothing & Accessories': ['Bags & Luggage', "Women's Clothing & Shoes", "Men's Clothing & Shoes", 'Jewelry & Accessories'],
+  Family: ['Health & Beauty', 'Pet Supplies', 'Baby & Kids', 'Toys & Games'],
+  Electronics: ['Electronics & Computers', 'Mobile Phones'],
+  Hobbies: ['Bicycles', 'Arts & Crafts', 'Sports & Outdoors', 'Auto Parts', 'Musical Instruments', 'Antiques & Collectibles'],
+  Classifieds: ['Garage Sale', 'Miscellaneous'],
+} as const;
+
+export const SELL_CATEGORIES = Object.values(CATEGORY_GROUPS).flat();
+export type SellerCategory = (typeof SELL_CATEGORIES)[number];
 
 export const CATEGORIES = [
+  ...SELL_CATEGORIES,
   't-shirt',
   'long-sleeve',
   'hoodie',
   'crewneck',
   'jersey',
   'hat',
+  'entertainment',
   'electronics',
   'furniture',
   'textbooks',
@@ -59,7 +75,7 @@ export interface Listing {
   sellerId: UserId;
   title: string;
   description: string;
-  category: Category;
+  category: string;
   size: Size | null;
   condition: Condition;
   mode: ListingMode;
@@ -110,7 +126,7 @@ export interface Pickup {
   createdAt: string;
 }
 
-// AI-drafted listing fields returned by draftFromPhoto.
+// Editable example fields returned by draftFromPhoto.
 export interface ListingDraft {
   title: string;
   description: string;
@@ -118,7 +134,7 @@ export interface ListingDraft {
   size: Size | null;
   condition: Condition;
   suggestedDropId: string | null;
-  // 'live' when the AI produced the draft; 'saved' when the fallback was used.
+  // The mock uses 'live' for its filename-based example and 'saved' for the canned example.
   source: 'live' | 'saved';
 }
 

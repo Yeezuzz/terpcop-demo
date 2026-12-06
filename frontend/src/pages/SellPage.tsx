@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   draftFromPhoto,
   getPriceSuggestion,
   listDrops,
   listListings,
-  preparePhoto,
   publishListing,
 } from '../api/client';
+import Button from '../components/Button';
+import { buttonClassName } from '../components/buttonStyles';
+import ItemFactsFields from '../components/sell/ItemFactsFields';
 import PageHeader from '../components/PageHeader';
 import { isLiveDemo } from '../api/mode';
 import DetailsFields from '../components/sell/DetailsFields';
+import ListingPreview from '../components/sell/ListingPreview';
+import { useListingPhotos } from '../components/sell/useListingPhotos';
 import PhotoPicker from '../components/sell/PhotoPicker';
 import PickupFields from '../components/sell/PickupFields';
 import PriceFields, { type SuggestionView } from '../components/sell/PriceFields';
@@ -21,6 +25,7 @@ import {
   focusFirstInvalid,
   initialValues,
   toPublishInput,
+  sizeRequired,
   validate,
   type FieldErrors,
   type FieldName,
@@ -28,21 +33,23 @@ import {
 } from '../components/sell/sellForm';
 import '../components/sell/sell.css';
 import { useCurrentUser } from '../session';
-import { ApiError, type Drop, type PriceSuggestionParams } from '../types';
+import { ApiError, type Drop, type Listing, type PriceSuggestionParams } from '../types';
 
-type Phase = 'photo' | 'drafting' | 'editing';
+type Phase = 'photo' | 'editing';
 
 const TOTAL_STEPS = 5;
 
 export default function SellPage() {
-  const navigate = useNavigate();
   const user = useCurrentUser();
 
   const [phase, setPhase] = useState<Phase>('photo');
-  const [photo, setPhoto] = useState<{ url: string; name: string; file: File } | null>(null);
-  const [draftedFile, setDraftedFile] = useState<File | null>(null);
-  const [photoError, setPhotoError] = useState<string | null>(null);
-  const [preparing, setPreparing] = useState(false);
+  const gallery = useListingPhotos();
+  const { preparing } = gallery;
+  const cover = gallery.ready[0];
+  const [confirmRedraft, setConfirmRedraft] = useState(false);
+  const [drafting, setDrafting] = useState(false);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const [publishedListing, setPublishedListing] = useState<Listing | null>(null);
   const [draftSource, setDraftSource] = useState<'live' | 'saved' | null>(null);
   const [suggestedDropId, setSuggestedDropId] = useState<string | null>(null);
   const [draftSizeMissing, setDraftSizeMissing] = useState(false);
@@ -79,10 +86,10 @@ export default function SellPage() {
   }, [draftVersion]);
 
   // ---- price suggestion ----
-  const needsPrice = phase === 'editing' && values.mode !== 'free';
+  const needsPrice = phase === 'editing' && !isLiveDemo;
   const suggestionParams = useMemo<PriceSuggestionParams | null>(
     () =>
-      needsPrice
+      needsPrice && values.category
         ? {
             category: values.category,
             dropId: values.dropId || null,
@@ -117,7 +124,7 @@ export default function SellPage() {
   }, [suggestionParams, suggestionKey]);
 
   // Until the seller types a price, the field shows the latest suggestion.
-  const suggestedAmount = suggestion?.data?.amount ?? null;
+  const suggestedAmount = suggestion?.key === suggestionKey ? suggestion.data?.amount ?? null : null;
   const priceText = values.priceTouched
     ? values.price
     : suggestedAmount !== null
@@ -135,7 +142,11 @@ export default function SellPage() {
   }
 
   function updateValues(patch: Partial<SellFormValues>) {
-    setValues((current) => ({ ...current, ...patch }));
+    setValues((current) => {
+      const next = { ...current, ...patch };
+      if (patch.category && !sizeRequired(patch.category)) next.size = '';
+      return next;
+    });
     const changed = Object.keys(patch) as FieldName[];
     // Times and mode affect the pickup-window checks too.
     if (changed.includes('mode') || changed.includes('durationMinutes')) {
@@ -158,62 +169,54 @@ export default function SellPage() {
   }
 
   // ---- photo and draft ----
-  async function startDraft(file: File) {
-    const request = ++draftRequest.current;
-    setPhase((current) => (current === 'editing' ? current : 'drafting'));
-    setDraftedFile(file);
-    const draft = await draftFromPhoto(file);
-    if (request !== draftRequest.current) return;
-    setValues((current) => applyDraft(current, draft));
-    setDraftSource(draft.source);
-    setSuggestedDropId(draft.suggestedDropId);
-    setDraftSizeMissing(draft.size === null);
-    setErrors({});
-    setFormError(null);
-    setPhase('editing');
-    setDraftVersion((version) => version + 1);
-  }
-
-  async function handleFile(file: File) {
-    if (file.type && !file.type.startsWith('image/')) {
-      setPhotoError(`"${file.name}" is not an image. Choose a JPG, PNG, or WebP photo.`);
+  async function startDraft() {
+    if (!cover || drafting || preparing) return;
+    const found = validate(values, priceText);
+    const factErrors: FieldErrors = {
+      damage: found.damage,
+      yearsOwned: found.yearsOwned,
+      originalPrice: found.originalPrice,
+    };
+    if (Object.values(factErrors).some(Boolean)) {
+      setErrors(factErrors);
+      requestAnimationFrame(() => focusFirstInvalid(factErrors));
       return;
     }
-    setPhotoError(null);
-    setPreparing(true);
+    const request = ++draftRequest.current;
+    setDrafting(true);
+    setDraftError(null);
+    setConfirmRedraft(false);
     try {
-      const url = await preparePhoto(file);
-      setPhoto({ url, name: file.name, file });
-      clearErrors(['photos']);
-      if (phase === 'photo') await startDraft(file);
+      const draft = await draftFromPhoto(cover.file);
+      if (request !== draftRequest.current) return;
+      setValues((current) => applyDraft(current, draft));
+      setDraftSource(draft.source);
+      setSuggestedDropId(draft.suggestedDropId);
+      setDraftSizeMissing(draft.size === null);
+      setErrors({});
+      setFormError(null);
+      setPhase('editing');
+      setDraftVersion((version) => version + 1);
     } catch (error) {
-      setPhotoError(
-        error instanceof Error && error.message
-          ? `${error.message} Choose a JPG, PNG, or WebP photo.`
-          : 'We could not read that photo. Choose a JPG, PNG, or WebP photo.',
-      );
+      setDraftError(error instanceof Error ? error.message : 'Could not generate a draft. Try again or enter the details yourself.');
     } finally {
-      setPreparing(false);
+      setDrafting(false);
     }
   }
 
-  async function handleRedraft() {
-    if (!photo) return;
-    setPreparing(true);
-    try {
-      await startDraft(photo.file);
-    } finally {
-      setPreparing(false);
-    }
+  function startManualEntry() {
+    setPhase('editing');
+    setDraftError(null);
+    setDraftVersion((version) => version + 1);
   }
 
   // ---- publish ----
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (phase !== 'editing' || publishing) return;
+    if (phase !== 'editing' || publishing || drafting || preparing) return;
 
     const found = validate(values, priceText);
-    if (!photo) found.photos = 'Add a photo.';
+    if (!cover) found.photos = 'Add a photo.';
     if (Object.keys(found).length > 0) {
       setErrors(found);
       const count = Object.keys(found).length;
@@ -225,8 +228,10 @@ export default function SellPage() {
     setPublishing(true);
     setFormError(null);
     try {
-      const listing = await publishListing(toPublishInput(values, priceText, photo?.url ?? null));
-      navigate(`/listings/${listing.id}`);
+      const listing = await publishListing(toPublishInput(values, priceText, gallery.ready.map((photo) => photo.url)));
+      setPublishedListing(listing);
+      setPublishing(false);
+      requestAnimationFrame(() => document.getElementById('sell-success')?.focus());
     } catch (error) {
       setPublishing(false);
       if (error instanceof ApiError && error.code === 'VALIDATION_ERROR' && error.details.fields) {
@@ -244,108 +249,136 @@ export default function SellPage() {
     }
   }
 
-  const drafting = phase === 'drafting';
   const busy = preparing || drafting;
-  const canRedraft =
-    phase === 'editing' && photo !== null && draftedFile !== null && photo.file !== draftedFile;
+
+  if (publishedListing) {
+    return (
+      <div className="container">
+        <PageHeader title="Your listing is published" />
+        <section className="sell-step" role="status">
+          <h2 id="sell-success" tabIndex={-1}>{publishedListing.title}</h2>
+          <p>Your item is ready for buyers to find.</p>
+          <div className="sell-draft-actions">
+            <Link className={buttonClassName('primary')} to={`/listings/${publishedListing.id}`}>View listing</Link>
+            <Link className={buttonClassName('secondary')} to="/">Browse marketplace</Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
-    <div className="container">
+    <div className="container sell-workspace">
       <PageHeader
-        eyebrow="Sell"
         title="Sell an item"
-        description={isLiveDemo
-          ? 'Review a saved draft, set the price and pickup, then publish to the live catalog.'
-          : 'Add a photo and we draft the listing for you. Check it, set a price and pickup, then publish.'}
       />
 
       <form className="sell-flow" noValidate onSubmit={handleSubmit} aria-busy={busy || undefined}>
-        <SellStep
-          step={1}
-          total={TOTAL_STEPS}
-          title="Add a photo"
-          description={isLiveDemo
-            ? 'Preview a photo locally. The saved draft is editable and the published listing uses a placeholder image.'
-            : 'One photo of the item. The AI reads it to draft your listing.'}
-        >
-          <PhotoPicker
-            photoUrl={photo?.url ?? null}
-            photoName={photo?.name ?? null}
-            error={photoError ?? errors.photos ?? null}
-            busy={busy}
-            canRedraft={canRedraft}
-            onFile={handleFile}
-            onRedraft={handleRedraft}
-          />
-          <div className="sell-status" role="status" aria-live="polite">
-            {preparing && !drafting && <p className="muted">Reading your photo…</p>}
-            {drafting && (
-              <div className="sell-drafting">
-                <span className="sell-drafting__spinner" aria-hidden="true" />
-                <p>
-                  <strong>Drafting your listing</strong>
-                  <span className="muted"> This takes a moment.</span>
-                </p>
+        <fieldset className="sell-flow__fieldset" disabled={drafting || publishing}>
+          <legend className="visually-hidden">Create a seller listing</legend>
+          <SellStep
+            step={1}
+            total={TOTAL_STEPS}
+            title="Photos and item details"
+          >
+            <PhotoPicker gallery={gallery} error={errors.photos} disabled={drafting || publishing} onAdd={(files) => {
+              gallery.add(files);
+              clearErrors(['photos']);
+              setConfirmRedraft(false);
+              setDraftError(null);
+            }} />
+            <ItemFactsFields values={values} errors={errors} onChange={updateValues} />
+            <p className="field-hint">
+              Generate listing loads an editable example. Photo analysis is still in development.
+            </p>
+            <div className="sell-draft-actions">
+              <Button variant="secondary" disabled={!cover || preparing} onClick={() => {
+                if (phase === 'editing') setConfirmRedraft(true);
+                else void startDraft();
+              }}>Generate listing</Button>
+              {phase === 'photo' && (
+                <Button variant="secondary" disabled={!cover || preparing} onClick={startManualEntry}>
+                  Enter details myself
+                </Button>
+              )}
+            </div>
+            {confirmRedraft && (
+              <div className="sell-notice sell-status" role="group" aria-label="Replace listing draft">
+                <p>Generating again replaces your title, description, category, size, and event choice. Your item facts, price, and pickup choices are kept.</p>
+                <div className="sell-draft-actions">
+                  <Button variant="secondary" onClick={() => void startDraft()}>Replace draft</Button>
+                  <Button variant="secondary" onClick={() => setConfirmRedraft(false)}>Keep my edits</Button>
+                </div>
               </div>
             )}
-          </div>
-          {drafting && (
-            <div className="sell-skeleton" aria-hidden="true">
-              <span className="sell-skeleton__line sell-skeleton__line--wide" />
-              <span className="sell-skeleton__line" />
-              <span className="sell-skeleton__line sell-skeleton__line--short" />
+            {draftError && <p className="field-error" role="alert">{draftError}</p>}
+            <div className="sell-status" role="status" aria-live="polite">
+              {preparing && !drafting && <p className="muted">Preparing photos…</p>}
+              {drafting && (
+                <div className="sell-drafting">
+                  <span className="sell-drafting__spinner" aria-hidden="true" />
+                  <p>
+                    <strong>Drafting your listing</strong>
+                    <span className="muted"> This takes a moment.</span>
+                  </p>
+                </div>
+              )}
             </div>
+            {drafting && (
+              <div className="sell-skeleton" aria-hidden="true">
+                <span className="sell-skeleton__line sell-skeleton__line--wide" />
+                <span className="sell-skeleton__line" />
+                <span className="sell-skeleton__line sell-skeleton__line--short" />
+              </div>
+            )}
+          </SellStep>
+
+          {phase === 'editing' && (
+            <>
+              <SellStep
+                step={2}
+                total={TOTAL_STEPS}
+                title="Check the details"
+                headingRef={detailsHeadingRef}
+              >
+                <DetailsFields
+                  values={values}
+                  errors={errors}
+                  drops={drops}
+                  suggestedDropId={suggestedDropId}
+                  draftSource={draftSource}
+                  draftSizeMissing={draftSizeMissing}
+                  onChange={updateValues}
+                />
+              </SellStep>
+
+              <SellStep step={3} total={TOTAL_STEPS} title="Choose how to sell">
+                <PriceFields
+                  values={values}
+                  errors={errors}
+                  priceText={priceText}
+                  suggestion={suggestion?.key === suggestionKey ? suggestion : null}
+                  suggestionLoading={suggestionLoading}
+                  showSuggestion={!isLiveDemo}
+                  onChange={updateValues}
+                  onPriceInput={handlePriceInput}
+                  onUseSuggested={handleUseSuggested}
+                />
+              </SellStep>
+
+              <SellStep step={4} total={TOTAL_STEPS} title="Set pickup">
+                <PickupFields values={values} errors={errors} onChange={updateValues} />
+              </SellStep>
+
+            </>
           )}
-        </SellStep>
-
+        </fieldset>
+        <ListingPreview values={values} priceText={priceText} gallery={gallery} />
         {phase === 'editing' && (
-          <>
-            <SellStep
-              step={2}
-              total={TOTAL_STEPS}
-              title="Check the details"
-              headingRef={detailsHeadingRef}
-            >
-              <DetailsFields
-                values={values}
-                errors={errors}
-                drops={drops}
-                suggestedDropId={suggestedDropId}
-                draftSource={draftSource}
-                draftSizeMissing={draftSizeMissing}
-                onChange={updateValues}
-              />
-            </SellStep>
-
-            <SellStep step={3} total={TOTAL_STEPS} title="Choose how to sell">
-              <PriceFields
-                values={values}
-                errors={errors}
-                priceText={priceText}
-                suggestion={suggestion}
-                suggestionLoading={suggestionLoading}
-                onChange={updateValues}
-                onPriceInput={handlePriceInput}
-                onUseSuggested={handleUseSuggested}
-              />
-            </SellStep>
-
-            <SellStep step={4} total={TOTAL_STEPS} title="Set pickup">
-              <PickupFields values={values} errors={errors} onChange={updateValues} />
-            </SellStep>
-
-            <SellStep step={5} total={TOTAL_STEPS} title="Review and publish">
-              <ReviewPanel
-                values={values}
-                priceText={priceText}
-                photoUrl={photo?.url ?? null}
-                drops={drops}
-                sellerName={user.name}
-                publishing={publishing}
-                formError={formError}
-              />
-            </SellStep>
-          </>
+          <SellStep step={5} total={TOTAL_STEPS} title="Review and publish">
+            <ReviewPanel values={values} priceText={priceText} drops={drops}
+              sellerName={user.name} publishing={publishing} disabled={busy} formError={formError} />
+          </SellStep>
         )}
       </form>
     </div>

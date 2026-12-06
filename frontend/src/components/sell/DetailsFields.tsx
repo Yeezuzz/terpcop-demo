@@ -1,5 +1,6 @@
-import { CATEGORIES, CONDITIONS, SIZES } from '../../types';
-import type { Category, Condition, Drop, Size } from '../../types';
+import { CATEGORY_GROUPS, SIZES } from '../../types';
+import type { Drop, SellerCategory } from '../../types';
+import { isLiveDemo } from '../../api/mode';
 import SellField from './SellField';
 import { sizeRequired, type FieldErrors, type SellFormValues } from './sellForm';
 
@@ -9,16 +10,11 @@ interface DetailsFieldsProps {
   drops: Drop[];
   suggestedDropId: string | null;
   draftSource: 'live' | 'saved' | null;
-  // True when the draft could not read a size from the photo.
+  // True when the example contains no size.
   draftSizeMissing: boolean;
   onChange: (patch: Partial<SellFormValues>) => void;
 }
 
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-// The editable AI draft: title, description, category, drop, size, condition.
 export default function DetailsFields({
   values,
   errors,
@@ -37,15 +33,15 @@ export default function DetailsFields({
     <div className="sell-fields">
       {draftSource === 'saved' ? (
         <p className="sell-notice sell-notice--warning" role="status">
-          <strong>Saved draft (live AI unavailable)</strong>
-          <span>We filled in a saved draft instead. Check every field.</span>
+          <strong>Saved example draft</strong>
+          <span>Replace the example details with your own item information.</span>
         </p>
-      ) : (
+      ) : draftSource === 'live' ? (
         <p className="sell-notice" role="status">
-          <strong>AI draft from your photo</strong>
-          <span>Check every field and fix anything that is off.</span>
+          <strong>Demo draft</strong>
+          <span>This example uses the cover filename. Check the details against your item.</span>
         </p>
-      )}
+      ) : null}
 
       <SellField name="title" label="Title" error={errors.title}>
         {(control) => (
@@ -80,85 +76,72 @@ export default function DetailsFields({
             <select
               {...control}
               className="select"
+              required
               value={values.category}
-              onChange={(event) => onChange({ category: event.target.value as Category })}
+              onChange={(event) => onChange({ category: event.target.value as SellerCategory })}
             >
-              {CATEGORIES.map((category) => (
-                <option key={category} value={category}>
-                  {capitalize(category)}
-                </option>
+              <option value="" disabled>Choose a subcategory</option>
+              {Object.entries(CATEGORY_GROUPS).map(([group, options]) => (
+                <optgroup key={group} label={group}>
+                  {options.map((option) => <option key={option}>{option}</option>)}
+                </optgroup>
               ))}
             </select>
           )}
         </SellField>
 
-        <SellField
-          name="size"
-          label="Size"
-          error={errors.size}
-          hint={
-            draftSizeMissing && values.size === '' ? 'Tag unreadable. Pick a size.' : undefined
-          }
-        >
-          {(control) => (
-            <select
-              {...control}
-              className="select"
-              value={values.size}
-              required={sizeNeeded}
-              onChange={(event) => onChange({ size: event.target.value as Size | '' })}
-            >
-              <option value="">{sizeNeeded ? 'Pick a size' : 'No size'}</option>
-              {SIZES.map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          )}
-        </SellField>
+        {sizeNeeded && (
+          <SellField
+            name="size"
+            label="Size"
+            error={errors.size}
+            hint={
+              draftSizeMissing && values.size === '' ? 'Choose the size on your item’s label.' : undefined
+            }
+          >
+            {(control) => (
+              <>
+                <input {...control} className="input" list="sell-size-options" required
+                  maxLength={32} value={values.size} placeholder="e.g. M or US 9"
+                  onChange={(event) => onChange({ size: event.target.value })} />
+                <datalist id="sell-size-options">
+                  {SIZES.map((size) => <option key={size} value={size} />)}
+                </datalist>
+              </>
+            )}
+          </SellField>
 
-        <SellField name="condition" label="Condition" error={errors.condition}>
-          {(control) => (
-            <select
-              {...control}
-              className="select"
-              value={values.condition}
-              onChange={(event) => onChange({ condition: event.target.value as Condition })}
-            >
-              {CONDITIONS.map((condition) => (
-                <option key={condition} value={condition}>
-                  {capitalize(condition)}
-                </option>
-              ))}
-            </select>
-          )}
-        </SellField>
+        )}
       </div>
 
-      <SellField
-        name="dropId"
-        label="Matched drop"
-        error={errors.dropId}
-        labelAside={isSuggestedDrop ? <span className="sell-tag">Suggested match</span> : null}
-        hint="The campus event this item came from. Buyers browse by drop."
-      >
-        {(control) => (
-          <select
-            {...control}
-            className="select"
-            value={values.dropId}
-            onChange={(event) => onChange({ dropId: event.target.value })}
+      {!isLiveDemo && (
+        <details>
+          <summary>Associate with a campus event (optional)</summary>
+          <SellField
+            name="dropId"
+            label="Matched drop"
+            error={errors.dropId}
+            labelAside={isSuggestedDrop ? <span className="sell-tag">Suggested match</span> : null}
+            hint="Choose an event if it is relevant to your item."
           >
-            <option value="">Not from a drop</option>
-            {dropOptions.map((drop) => (
-              <option key={drop.id} value={drop.id}>
-                {drop.id === suggestedDropId ? `${drop.name} (Suggested match)` : drop.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </SellField>
+            {(control) => (
+              <select
+                {...control}
+                className="select"
+                value={values.dropId}
+                onChange={(event) => onChange({ dropId: event.target.value })}
+              >
+                <option value="">Not from a drop</option>
+                {dropOptions.map((drop) => (
+                  <option key={drop.id} value={drop.id}>
+                    {drop.id === suggestedDropId ? `${drop.name} (Suggested match)` : drop.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </SellField>
+        </details>
+      )}
     </div>
   );
 }

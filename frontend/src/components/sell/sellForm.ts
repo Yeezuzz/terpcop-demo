@@ -1,27 +1,28 @@
 // Form state, validation, and conversion helpers for the sell flow.
-import { PICKUP_SPOTS } from '../../types';
+import { PICKUP_SPOTS, SELL_CATEGORIES } from '../../types';
 import type {
-  Auction,
   Category,
   Condition,
-  Listing,
   ListingDraft,
-  ListingMode,
-  ListingSummary,
   PublishListingInput,
-  Size,
+  SellerCategory,
 } from '../../types';
 
 export interface SellFormValues {
   title: string;
   description: string;
-  category: Category;
+  category: SellerCategory | '';
   // '' means "not from a drop".
   dropId: string;
   // '' means "no size picked yet".
-  size: Size | '';
+  size: string;
   condition: Condition;
-  mode: ListingMode;
+  yearsOwned: string;
+  damage: string;
+  color: string;
+  brand: string;
+  originalPrice: string;
+  mode: 'fixed' | 'auction';
   // Raw text of the price field. Only used once the seller has typed a price.
   price: string;
   priceTouched: boolean;
@@ -40,6 +41,11 @@ export type FieldName =
   | 'dropId'
   | 'size'
   | 'condition'
+  | 'yearsOwned'
+  | 'color'
+  | 'brand'
+  | 'damage'
+  | 'originalPrice'
   | 'mode'
   | 'price'
   | 'durationMinutes'
@@ -52,12 +58,15 @@ export type FieldErrors = Partial<Record<FieldName, string>>;
 // Page order, so focus goes to the first invalid field the user would reach.
 export const FIELD_ORDER: FieldName[] = [
   'photos',
+  'condition',
+  'yearsOwned',
+  'originalPrice',
+  'damage',
   'title',
   'description',
   'category',
   'dropId',
   'size',
-  'condition',
   'mode',
   'price',
   'durationMinutes',
@@ -73,10 +82,9 @@ export const DURATION_OPTIONS = [
   { minutes: 1440, label: '1 day' },
 ] as const;
 
-export const MODE_OPTIONS: Array<{ mode: ListingMode; label: string; hint: string }> = [
-  { mode: 'free', label: 'Free claim', hint: 'Giveaway items stay free. First claim wins.' },
-  { mode: 'fixed', label: 'Fixed price', hint: 'Ordinary merch. First reservation wins.' },
-  { mode: 'auction', label: 'Auction', hint: 'Vintage items and collectibles. Highest bid wins.' },
+export const MODE_OPTIONS: Array<{ mode: SellFormValues['mode']; label: string; hint: string }> = [
+  { mode: 'fixed', label: 'Fixed price', hint: 'Set an asking price for your item.' },
+  { mode: 'auction', label: 'Auction', hint: 'Set a starting bid and an end time.' },
 ];
 
 export { PICKUP_SPOTS };
@@ -117,10 +125,15 @@ export function initialValues(): SellFormValues {
   return {
     title: '',
     description: '',
-    category: 't-shirt',
+    category: '',
     dropId: '',
     size: '',
     condition: 'good',
+    yearsOwned: '',
+    damage: '',
+    color: '',
+    brand: '',
+    originalPrice: '',
     mode: 'fixed',
     price: '',
     priceTouched: false,
@@ -137,16 +150,16 @@ export function applyDraft(values: SellFormValues, draft: ListingDraft): SellFor
     ...values,
     title: draft.title,
     description: draft.description,
-    category: draft.category,
+    // Legacy apparel drafts do not identify a men's or women's subcategory.
+    category: SELL_CATEGORIES.find((item) => item.toLowerCase() === draft.category.toLowerCase()) ?? '',
     dropId: draft.suggestedDropId ?? '',
-    size: draft.size ?? '',
-    condition: draft.condition,
+    size: sizeRequired(draft.category) ? draft.size ?? '' : '',
+    condition: values.condition,
   };
 }
 
-// Hats and "other" items may have no size; clothing needs one.
-export function sizeRequired(category: Category): boolean {
-  return !['hat', 'other', 'electronics', 'furniture', 'textbooks'].includes(category);
+export function sizeRequired(category: Category | ''): boolean {
+  return ["Women's Clothing & Shoes", "Men's Clothing & Shoes", 'clothing', 't-shirt', 'long-sleeve', 'hoodie', 'crewneck', 'jersey'].includes(category);
 }
 
 // Whole dollars only. Returns null for empty or malformed text.
@@ -162,16 +175,40 @@ export function validate(
   now = new Date(),
 ): FieldErrors {
   const errors: FieldErrors = {};
-  if (!values.title.trim()) errors.title = 'Add a title.';
-  if (values.size === '' && sizeRequired(values.category)) errors.size = 'Pick a size.';
-
-  if (values.mode !== 'free') {
-    const price = parsePrice(priceText);
-    if (price === null || price < 1) errors.price = 'Enter a price of at least $1.';
-    else if (!Number.isInteger(price)) errors.price = 'Use whole dollars.';
+  if (
+    values.yearsOwned.trim() &&
+    (!/^\d+(\.\d+)?$/.test(values.yearsOwned.trim()) || !Number.isFinite(Number(values.yearsOwned)))
+  ) {
+    errors.yearsOwned = 'Enter zero or a positive number of years, or leave it blank.';
   }
+  const originalPrice = parsePrice(values.originalPrice);
+  if (
+    values.originalPrice.trim() &&
+    (originalPrice === null || !Number.isFinite(originalPrice) ||
+      !/^\d+(\.\d{1,2})?$/.test(values.originalPrice.trim()))
+  ) {
+    errors.originalPrice = 'Enter an original price with up to two decimal places, or leave it blank.';
+  }
+  if (!MODE_OPTIONS.some((option) => option.mode === values.mode)) {
+    errors.mode = 'Choose fixed price or auction.';
+  }
+  if (
+    values.mode === 'auction' &&
+    !DURATION_OPTIONS.some((option) => option.minutes === values.durationMinutes)
+  ) {
+    errors.durationMinutes = 'Choose an auction length.';
+  }
+  if (!values.title.trim()) errors.title = 'Add a title.';
+  if (!values.damage.trim()) errors.damage = 'Describe the damage or enter “None”.';
+  if (!values.category) errors.category = 'Choose a subcategory.';
+  if (!values.size.trim() && sizeRequired(values.category)) errors.size = 'Pick a size.';
 
-  if (!values.pickupLocation) errors.pickupLocation = 'Pick a campus pickup spot.';
+  const price = parsePrice(priceText);
+  if (price === null || price < 1) errors.price = 'Enter a price of at least $1.';
+  else if (price > 21474836) errors.price = 'Enter a price of at most $21,474,836.';
+  else if (!Number.isInteger(price)) errors.price = 'Use whole dollars.';
+
+  if (!values.pickupLocation.trim()) errors.pickupLocation = 'Pick a campus pickup spot.';
 
   const start = parseLocalInput(values.pickupWindowStart);
   const end = parseLocalInput(values.pickupWindowEnd);
@@ -193,69 +230,41 @@ export function validate(
   return errors;
 }
 
+// Item facts travel through the existing description field.
+export function listingDescription(values: SellFormValues): string {
+  const facts = [];
+  if (sizeRequired(values.category) && values.size) facts.push(`Size: ${values.size.trim()}`);
+  if (values.yearsOwned.trim()) facts.push(`Years owned: ${values.yearsOwned.trim()}`);
+  if (values.damage.trim()) facts.push(`Known damage: ${values.damage.trim()}`);
+  if (values.originalPrice.trim()) facts.push(`Original price: $${values.originalPrice.trim()}`);
+  if (values.color.trim()) facts.push(`Color: ${values.color.trim()}`);
+  if (values.brand.trim()) facts.push(`Brand: ${values.brand.trim()}`);
+  return [values.description.trim(), facts.join('\n')].filter(Boolean).join('\n\n');
+}
+
 export function toPublishInput(
   values: SellFormValues,
   priceText: string,
-  photo: string | null,
+  photos: string[],
 ): PublishListingInput {
+  if (!values.category) throw new Error('Choose a subcategory.');
   const start = parseLocalInput(values.pickupWindowStart);
   const end = parseLocalInput(values.pickupWindowEnd);
   return {
     title: values.title.trim(),
-    description: values.description.trim(),
+    description: listingDescription(values),
     category: values.category,
-    size: values.size === '' ? null : values.size,
+    size: sizeRequired(values.category) ? values.size.trim() : null,
     condition: values.condition,
     dropId: values.dropId === '' ? null : values.dropId,
     mode: values.mode,
-    price: values.mode === 'free' ? null : parsePrice(priceText),
+    price: parsePrice(priceText),
     durationMinutes: values.mode === 'auction' ? values.durationMinutes : null,
-    photos: photo ? [photo] : [],
-    pickupLocation: values.pickupLocation,
+    photos,
+    pickupLocation: values.pickupLocation.trim(),
     pickupWindowStart: start ? start.toISOString() : '',
     pickupWindowEnd: end ? end.toISOString() : '',
   };
-}
-
-// A fake summary so the review step can show the card buyers will see.
-export function previewSummary(
-  values: SellFormValues,
-  priceText: string,
-  photo: string | null,
-): ListingSummary {
-  const input = toPublishInput(values, priceText, photo);
-  const price = input.price !== null && Number.isFinite(input.price) ? input.price : null;
-  const listing: Listing = {
-    id: 'sell-preview',
-    dropId: input.dropId,
-    sellerId: 'preview',
-    title: input.title || 'Untitled item',
-    description: input.description,
-    category: input.category,
-    size: input.size,
-    condition: input.condition,
-    mode: input.mode,
-    price,
-    status: 'active',
-    isDemo: true,
-    photos: input.photos,
-    pickupLocation: input.pickupLocation,
-    pickupWindowStart: input.pickupWindowStart,
-    pickupWindowEnd: input.pickupWindowEnd,
-    createdAt: new Date().toISOString(),
-  };
-  const auction: Auction | null =
-    input.mode === 'auction'
-      ? {
-          listingId: listing.id,
-          startingPrice: price ?? 0,
-          deadline: new Date(Date.now() + values.durationMinutes * 60_000).toISOString(),
-          currentHighBid: null,
-          leaderId: null,
-          closed: false,
-        }
-      : null;
-  return { listing, auction };
 }
 
 // Moves focus to the first invalid field in page order. Radio groups are

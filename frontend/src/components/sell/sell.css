@@ -1,11 +1,88 @@
 /* Sell flow styles. Every class is prefixed with sell-. */
 
+.sell-workspace {
+  max-width: 1480px;
+}
+
 .sell-flow {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: var(--space-5);
-  max-width: 760px;
   padding-bottom: var(--space-8);
+}
+
+.sell-preview {
+  min-width: 0;
+  align-self: start;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.sell-preview h2 {
+  margin-bottom: var(--space-3);
+  font-size: var(--font-size-lg);
+}
+
+.sell-preview__listing {
+  overflow: hidden;
+  display: grid;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.sell-preview__listing .listing-photo,
+.sell-preview__empty {
+  aspect-ratio: 4 / 3;
+  max-height: 55vh;
+  border-radius: 0;
+}
+
+.sell-preview__empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+}
+
+.sell-preview__copy {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.sell-preview__copy h3 { font-size: var(--font-size-xl); }
+.sell-preview__category { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.sell-preview__price { font-weight: var(--font-weight-bold); }
+.sell-preview > .field-hint { margin-top: var(--space-3); }
+
+@media (min-width: 900px) {
+  .sell-flow {
+    grid-template-columns: minmax(330px, 0.85fr) minmax(0, 1.65fr);
+    align-items: start;
+  }
+  .sell-preview {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: calc(var(--topbar-height) + var(--space-4));
+    max-height: calc(100dvh - var(--topbar-height) - var(--space-6));
+    overflow: auto;
+  }
+  .sell-flow > .sell-step { grid-column: 1; }
+}
+
+@media (min-width: 1180px) {
+  .sell-preview__listing { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  .sell-preview__listing .listing-photo, .sell-preview__empty {
+    height: clamp(320px, 52vh, 580px);
+    aspect-ratio: auto;
+  }
 }
 
 /* ---- steps ---- */
@@ -59,15 +136,8 @@
   gap: var(--space-4);
 }
 
-@media (min-width: 640px) {
-  .sell-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: start;
-  }
-
-  .sell-grid--two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+@media (min-width: 600px) and (max-width: 899px) {
+  .sell-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .sell-label-row {
@@ -134,111 +204,81 @@
   font-size: var(--font-size-sm);
 }
 
-/* ---- photo ---- */
-.sell-photo {
+/* ---- photo collection ---- */
+.sell-photo { display: grid; gap: var(--space-2); }
+.sell-photo + .sell-fields { margin-top: var(--space-5); }
+.sell-photo-grid {
   display: grid;
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+  gap: var(--space-2);
+  position: relative;
 }
 
-@media (min-width: 640px) {
-  .sell-photo:has(.sell-photo__preview) {
-    grid-template-columns: 200px minmax(0, 1fr);
-    align-items: start;
-  }
+.sell-thumb, .sell-add-photo { position: relative; aspect-ratio: 1; min-width: 0; }
 
-  .sell-photo__preview img {
-    max-width: 200px;
-  }
+.sell-thumb__select, .sell-add-photo {
+  display: grid;
+  place-content: center;
+  width: 100%;
+  height: 100%;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  cursor: pointer;
 }
 
-.sell-photo__preview {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+.sell-add-photo { border-style: dashed; text-align: center; font-size: var(--font-size-xs); }
+.sell-add-photo span { font-size: var(--font-size-xl); line-height: 1; }
+.sell-photo__input:focus-visible + label, .sell-thumb__select[aria-pressed='true'] {
+  outline: 2px solid var(--color-text);
+  outline-offset: 1px;
+}
+.sell-thumb__select { display: block; padding: 0; }
+.sell-thumb__select img { width: 100%; height: 100%; object-fit: cover; }
+.sell-cover {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  background: var(--color-text);
+  color: var(--color-surface);
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
   font-size: var(--font-size-xs);
 }
-
-.sell-photo__preview img {
-  width: 100%;
-  max-width: 160px;
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
-  border-radius: var(--radius-md);
-  background: var(--color-surface-muted);
-}
-
-.sell-photo__preview figcaption {
-  overflow-wrap: anywhere;
-}
-
-.sell-photo__picker {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.sell-dropzone {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  min-height: 180px;
-  padding: var(--space-5) var(--space-4);
-  text-align: center;
-  border: 2px dashed var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-bg);
+.sell-thumb__remove {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border: 0;
+  background: transparent;
+  display: grid;
+  justify-items: end;
+  align-items: start;
+  padding: 3px;
+  font-size: 0;
   cursor: pointer;
-  transition:
-    border-color var(--duration-fast) var(--ease-standard),
-    background-color var(--duration-fast) var(--ease-standard);
 }
-
-.sell-dropzone--compact {
-  min-height: var(--touch-target);
-  padding: var(--space-4);
+.sell-thumb__remove::before {
+  content: '×';
+  display: grid;
+  place-content: center;
+  width: 25px;
+  height: 25px;
+  font-size: 20px;
+  line-height: 1;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-input);
+  border-radius: 50%;
 }
-
-.sell-dropzone:hover,
-.sell-dropzone--active {
-  border-color: var(--color-text);
-  background: var(--color-surface-muted);
-}
-
-.sell-dropzone--busy {
-  cursor: progress;
-  opacity: 0.6;
-}
-
-/* The real file input is visually hidden; show its focus on the drop zone. */
-.sell-photo__input:focus-visible + .sell-dropzone {
-  border-style: solid;
-  border-color: var(--color-text);
-  box-shadow: var(--focus-ring);
-}
-
-.sell-photo__input[aria-invalid='true'] + .sell-dropzone {
-  border-color: var(--color-primary-text);
-}
-
-.sell-dropzone__title {
-  font-weight: var(--font-weight-bold);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.sell-dropzone__hint {
-  font-size: var(--font-size-sm);
-}
-
-.sell-photo__redraft {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
+.sell-reorder { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); font-size: var(--font-size-xs); }
+.sell-reorder button { background: none; border: 0; text-decoration: underline; min-height: var(--touch-target); cursor: pointer; }
+.sell-more { border-block: 1px solid var(--color-border); padding-block: var(--space-2); }
+.sell-more summary { cursor: pointer; font-weight: var(--font-weight-bold); padding-block: var(--space-3); }
+.sell-more[open] .sell-fields { padding-bottom: var(--space-3); }
 
 /* ---- drafting state ---- */
 .sell-status:empty {
@@ -319,7 +359,7 @@
 
 @media (min-width: 640px) {
   .sell-options--modes {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -521,29 +561,6 @@
 }
 
 /* ---- review ---- */
-.sell-review {
-  display: grid;
-  gap: var(--space-5);
-}
-
-@media (min-width: 640px) {
-  .sell-review {
-    grid-template-columns: 220px minmax(0, 1fr);
-    align-items: start;
-  }
-}
-
-.sell-review__card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  max-width: 240px;
-}
-
-.sell-review__preview {
-  pointer-events: none;
-}
-
 .sell-review__details {
   display: flex;
   flex-direction: column;
@@ -577,4 +594,28 @@
 
 .sell-review__seller {
   font-size: var(--font-size-sm);
+}
+
+
+.sell-flow__fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.sell-draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.sell-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

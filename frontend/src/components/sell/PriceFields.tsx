@@ -1,5 +1,5 @@
 import { formatMoney, priceText as listingPriceText } from '../../format';
-import type { ListingMode, ListingSummary, PriceSuggestion } from '../../types';
+import type { ListingSummary, PriceSuggestion } from '../../types';
 import ListingPhoto from '../ListingPhoto';
 import SizeBadge from '../SizeBadge';
 import SellField from './SellField';
@@ -25,6 +25,7 @@ interface PriceFieldsProps {
   priceText: string;
   suggestion: SuggestionView | null;
   suggestionLoading: boolean;
+  showSuggestion: boolean;
   onChange: (patch: Partial<SellFormValues>) => void;
   onPriceInput: (text: string) => void;
   onUseSuggested: () => void;
@@ -68,11 +69,11 @@ export default function PriceFields({
   priceText,
   suggestion,
   suggestionLoading,
+  showSuggestion,
   onChange,
   onPriceInput,
   onUseSuggested,
 }: PriceFieldsProps) {
-  const needsPrice = values.mode !== 'free';
   const suggestedAmount = suggestion?.data?.amount ?? null;
   const showUseSuggested =
     !suggestionLoading &&
@@ -98,7 +99,7 @@ export default function PriceFields({
                   value={option.mode}
                   checked={values.mode === option.mode}
                   aria-describedby={`${id}-hint`}
-                  onChange={() => onChange({ mode: option.mode as ListingMode })}
+                  onChange={() => onChange({ mode: option.mode })}
                 />
                 <label className="sell-option__label" htmlFor={id}>
                   <span className="sell-option__title">{option.label}</span>
@@ -112,69 +113,67 @@ export default function PriceFields({
         </div>
       </fieldset>
 
-      {needsPrice && (
-        <>
-          <div className="sell-suggestion" aria-live="polite">
-            <SuggestionLine suggestion={suggestion} loading={suggestionLoading} />
-            {!suggestionLoading && samples.length > 0 && (
-              <details className="sell-samples">
-                <summary>
-                  Show the {samples.length} sample{' '}
-                  {samples.length === 1 ? 'listing' : 'listings'}
-                </summary>
-                <ul className="sell-samples__list">
-                  {samples.map(({ listing, auction }) => (
-                    <li className="sell-sample" key={listing.id}>
-                      <ListingPhoto listing={listing} className="sell-sample__photo" />
-                      <span className="sell-sample__title">{listing.title}</span>
-                      <span className="sell-sample__meta">
-                        <SizeBadge size={listing.size} />
-                        <span>{listingPriceText(listing, auction)}</span>
-                        {listing.status !== 'active' && (
-                          <span className="muted">({listing.status})</span>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </div>
-
-          <div className="sell-grid">
-            <SellField
-              name="price"
-              label={values.mode === 'auction' ? 'Starting price' : 'Price'}
-              error={errors.price}
-              hint="Whole dollars. Paid in person at pickup."
-            >
-              {(control) => (
-                <div className="sell-money">
-                  <span className="sell-money__prefix" aria-hidden="true">
-                    $
-                  </span>
-                  <input
-                    {...control}
-                    className="input sell-money__input"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    value={priceText}
-                    onChange={(event) => onPriceInput(event.target.value)}
-                  />
-                </div>
-              )}
-            </SellField>
-            {showUseSuggested && (
-              <div className="sell-use-suggested">
-                <button type="button" className="sell-link-button" onClick={onUseSuggested}>
-                  Use suggested {formatMoney(suggestedAmount)}
-                </button>
-              </div>
-            )}
-          </div>
-        </>
+      {showSuggestion && (
+        <div className="sell-suggestion" aria-live="polite">
+          <SuggestionLine suggestion={suggestion} loading={suggestionLoading} />
+          {!suggestionLoading && samples.length > 0 && (
+            <details className="sell-samples">
+              <summary>
+                Show the {samples.length} sample{' '}
+                {samples.length === 1 ? 'listing' : 'listings'}
+              </summary>
+              <ul className="sell-samples__list">
+                {samples.map(({ listing, auction }) => (
+                  <li className="sell-sample" key={listing.id}>
+                    <ListingPhoto listing={listing} className="sell-sample__photo" />
+                    <span className="sell-sample__title">{listing.title}</span>
+                    <span className="sell-sample__meta">
+                      <SizeBadge size={listing.size} />
+                      <span>{listingPriceText(listing, auction)}</span>
+                      {listing.status !== 'active' && (
+                        <span className="muted">({listing.status})</span>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
       )}
+
+      <div className="sell-grid">
+        <SellField
+          name="price"
+          label={values.mode === 'auction' ? 'Starting bid' : 'Asking price'}
+          error={errors.price}
+          hint="Whole dollars. Paid in person at pickup."
+        >
+          {(control) => (
+            <div className="sell-money">
+              <span className="sell-money__prefix" aria-hidden="true">
+                $
+              </span>
+              <input
+                {...control}
+                className="input sell-money__input"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={priceText}
+                onChange={(event) => onPriceInput(event.target.value)}
+              />
+            </div>
+          )}
+        </SellField>
+        {showUseSuggested && (
+          <div className="sell-use-suggested">
+            <button type="button" className="sell-link-button" onClick={onUseSuggested}>
+              Use suggested {formatMoney(suggestedAmount)}
+            </button>
+          </div>
+        )}
+      </div>
 
       {values.mode === 'auction' && (
         <fieldset

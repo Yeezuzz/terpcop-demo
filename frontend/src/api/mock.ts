@@ -23,7 +23,6 @@ import {
   type PriceSuggestionParams,
   type PublishListingInput,
   type Size,
-  SIZES,
   type UserId,
 } from '../types';
 import { getProfile } from '../session';
@@ -256,9 +255,9 @@ function draftFromFileName(fileName: string): ListingDraft {
     : `Maryland Terrapins ${categoryLabel}`;
   return {
     title,
-    description: `${titleCase(categoryLabel)} in good shape. Drafted from your photo; check the details before publishing.`,
+    description: `${titleCase(categoryLabel)} in good shape. Check the details before publishing.`,
     category: CATEGORIES.includes(category) ? category : 'other',
-    size: size && SIZES.includes(size) ? size : null,
+    size,
     condition: 'good',
     suggestedDropId: isGoldRush ? GOLD_RUSH_2025_ID : null,
     source: 'live',
@@ -324,7 +323,7 @@ function validatePublish(input: PublishListingInput): Record<string, string> {
   const fields: Record<string, string> = {};
   if (!input.title.trim()) fields.title = 'Add a title.';
   if (!CATEGORIES.includes(input.category)) fields.category = 'Pick a category.';
-  if (input.size !== null && !SIZES.includes(input.size)) fields.size = 'Pick a size.';
+  if (input.size !== null && (!input.size.trim() || input.size.length > 32)) fields.size = 'Pick a size.';
   if (input.mode !== 'free') {
     if (input.price === null || !Number.isFinite(input.price) || input.price < 1) {
       fields.price = 'Enter a price of at least $1.';
