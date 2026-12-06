@@ -67,6 +67,12 @@ export type ListingMode = 'free' | 'fixed' | 'auction';
 
 export type ListingStatus = 'draft' | 'active' | 'claimed' | 'reserved' | 'ended';
 
+export interface ListingPhoto {
+  id: string;
+  url: string;
+  position: number;
+}
+
 export interface Listing {
   id: string;
   commerceListingId?: string | null;
@@ -86,6 +92,8 @@ export interface Listing {
   isDemo: boolean;
   // Image URLs (data URLs in the mock). Empty means "use a placeholder".
   photos: string[];
+  // Persisted photo identities are present in live mode; mock photos remain URLs.
+  photoItems?: ListingPhoto[];
   pickupLocation: string;
   pickupWindowStart: string;
   pickupWindowEnd: string;

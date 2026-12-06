@@ -26,8 +26,8 @@ def fail(code, message, **extra):
     raise HTTPException(code, {"message": message, **extra})
 
 
-def authenticate(token):
-    """Use Supabase's existing Auth authority; never trust a client user ID."""
+def authenticate_user(token):
+    """Resolve a bearer token through Supabase Auth; never trust a client ID."""
     if not token or not token.startswith("Bearer "):
         fail(401, "Bearer token required")
     try:
@@ -41,9 +41,19 @@ def authenticate(token):
             fail(401, "Invalid or expired session")
         if response.status_code != 200:
             fail(503, "Supabase Auth unavailable or not configured")
-        return UUID(response.json()["id"])
+        user = response.json()
+        return {
+            "id": UUID(user["id"]),
+            "email": user.get("email"),
+            "email_verified": bool(user.get("email_confirmed_at")),
+        }
     except (httpx.HTTPError, KeyError, ValueError):
         fail(503, "Supabase Auth unavailable or not configured")
+
+
+def authenticate(token):
+    """Return the verified Auth UUID for existing commerce callers."""
+    return authenticate_user(token)["id"]
 
 
 class Commerce:

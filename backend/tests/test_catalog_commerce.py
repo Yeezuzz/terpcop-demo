@@ -2,10 +2,13 @@
 
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from threading import Barrier
 from uuid import UUID, uuid4
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DatabaseError
@@ -66,6 +69,16 @@ def catalog(monkeypatch):
                 UUID(token.removeprefix("Bearer ")) if token else real_auth(token)
             ),
         )
+        def fake_auth_user(token):
+            if not token or not token.startswith("Bearer "):
+                raise HTTPException(status_code=401, detail="Bearer token required")
+            try:
+                user_id = UUID(token.removeprefix("Bearer "))
+            except ValueError as exc:
+                raise HTTPException(status_code=401, detail="Invalid session") from exc
+            return {"id": user_id, "email": f"{user_id}@example.com", "email_verified": True}
+
+        monkeypatch.setattr(main, "authenticate_user", fake_auth_user)
         assert not get_engine.cache_info().currsize
         with TestClient(main.app) as client:
             yield client, admin, seller, other, unlinked, ids
@@ -97,6 +110,7 @@ def draft():
 def test_current_profile_uses_the_verified_session(catalog):
     client, _, seller, buyer, unlinked, (seller_id, buyer_id) = catalog
     assert client.get("/me").status_code == 401
+    assert client.get("/profiles/me", headers=headers("not-a-uuid")).status_code == 401
     assert client.get("/me", headers=headers(unlinked)).status_code == 403
     assert client.get("/me", headers=headers(seller)).json() == {
         "id": seller_id,
@@ -106,6 +120,104 @@ def test_current_profile_uses_the_verified_session(catalog):
         "id": buyer_id,
         "username": str(buyer),
     }
+
+
+def test_profile_onboarding_is_idempotent_and_never_claims_legacy_email(catalog):
+    client, admin, _, _, _, _ = catalog
+    legacy_auth = uuid4()
+    new_auth = uuid4()
+    legacy_email = f"{legacy_auth}@example.com"
+    new_email = f"{new_auth}@example.com"
+    with admin.begin() as connection:
+        connection.execute(
+            text("INSERT INTO auth.users(id,email) VALUES (:id,:email),(:new_id,:new_email)"),
+            {"id": legacy_auth, "email": legacy_email, "new_id": new_auth, "new_email": new_email},
+        )
+        connection.execute(
+            text('INSERT INTO public."Users" (username,email) VALUES (:name,:email)'),
+            {"name": "legacy-profile", "email": legacy_email},
+        )
+
+    legacy_headers = headers(legacy_auth)
+    new_headers = headers(new_auth)
+    assert client.get("/profiles/me", headers=new_headers).status_code == 404
+    assert client.post("/profiles", json={"username": "new-account"}).status_code == 401
+    assert client.post("/profiles", headers=legacy_headers, json={"username": "claim-legacy"}).status_code == 409
+    with admin.connect() as connection:
+        assert connection.scalar(
+            text('SELECT auth_user_id FROM public."Users" WHERE email=:email'),
+            {"email": legacy_email},
+        ) is None
+
+    first = client.post("/profiles", headers=new_headers, json={"username": "New Campus User"})
+    assert first.status_code == 201, first.text
+    second = client.post("/profiles", headers=new_headers, json={"username": "New Campus User"})
+    assert second.status_code == 200, second.text
+    assert second.json() == first.json()
+    assert client.get("/profiles/me", headers=new_headers).json() == first.json()
+    assert client.post("/profiles", headers=new_headers, json={"username": "Different Name"}).status_code == 409
+    with admin.connect() as connection:
+        assert connection.scalar(
+            text('SELECT count(*) FROM public."Users" WHERE auth_user_id=:id'),
+            {"id": new_auth},
+        ) == 1
+
+
+def test_unverified_matching_auth_email_cannot_create_or_claim_profile(catalog, monkeypatch):
+    client, admin, _, _, _, _ = catalog
+    auth_id = uuid4()
+    email = f"{auth_id}@example.com"
+    with admin.begin() as connection:
+        connection.execute(text("INSERT INTO auth.users(id,email) VALUES (:id,:email)"), {"id": auth_id, "email": email})
+        connection.execute(
+            text('INSERT INTO public."Users" (username,email) VALUES (:name,:email)'),
+            {"name": f"legacy-{auth_id}", "email": email},
+        )
+    monkeypatch.setattr(
+        main,
+        "authenticate_user",
+        lambda _token: {"id": auth_id, "email": email, "email_verified": False},
+    )
+    response = client.post("/profiles", headers=headers(auth_id), json={"username": "No Claim"})
+    assert response.status_code == 403
+    with admin.connect() as connection:
+        assert connection.scalar(
+            text('SELECT auth_user_id FROM public."Users" WHERE email=:email'), {"email": email}
+        ) is None
+
+
+def test_photo_deletion_checks_owner_reorders_and_removes_objects(catalog, monkeypatch):
+    client, admin, seller, other, _, _ = catalog
+    removed_paths = []
+
+    async def remove_objects(paths, _authorization):
+        removed_paths.extend(paths)
+
+    monkeypatch.setattr(main, "delete_storage_objects", remove_objects)
+    body = {**draft(), "photos": [f"{seller}/one.jpg", f"{seller}/two.jpg"]}
+    published = client.post("/listings", headers=headers(seller), json=body)
+    assert published.status_code == 201, published.text
+    listing = published.json()
+    with admin.connect() as connection:
+        photos = connection.execute(
+            text("SELECT id, storage_path, position FROM public.listing_photos WHERE listing_id=:id ORDER BY position"),
+            {"id": listing["id"]},
+        ).mappings().all()
+
+    path = f"/listings/{listing['id']}/photos/{photos[0]['id']}"
+    assert client.delete(path, headers=headers(other)).status_code == 403
+    assert client.delete(path, headers=headers(seller)).status_code == 204
+    with admin.connect() as connection:
+        remaining = connection.execute(
+            text("SELECT storage_path, position FROM public.listing_photos WHERE listing_id=:id ORDER BY position"),
+            {"id": listing["id"]},
+        ).mappings().all()
+    assert [(row["storage_path"], row["position"]) for row in remaining] == [(f"{seller}/two.jpg", 0)]
+    assert removed_paths == [f"{seller}/one.jpg"]
+
+    deleted = client.delete(f"/listings/{listing['id']}", headers=headers(seller))
+    assert deleted.status_code == 200 and deleted.json()["status"] == "deleted"
+    assert removed_paths == [f"{seller}/one.jpg", f"{seller}/two.jpg"]
 
 
 def test_publish_identity_lookup_and_frozen_terms(catalog):
@@ -130,6 +242,9 @@ def test_publish_identity_lookup_and_frozen_terms(catalog):
         ).status_code
         == 422
     )
+    assert client.post(
+        "/listings", json={**body, "photos": [f"{other}/foreign.jpg"]}, headers=headers(seller)
+    ).status_code == 403
     invalid = {**body, "classification": "giveaway", "asking_price": "0"}
     assert (
         client.post("/listings", json=invalid, headers=headers(seller)).status_code
@@ -351,3 +466,114 @@ def test_legacy_offers_cannot_write_to_linked_listings(catalog):
             )
     finally:
         role.dispose()
+
+
+def test_completed_pickup_and_pending_offer_are_archived(catalog):
+    client, admin, seller, buyer, _, (seller_id, buyer_profile_id) = catalog
+    auction = draft()
+    published = client.post("/listings", headers=headers(seller), json=auction)
+    assert published.status_code == 201, published.text
+    listing = published.json()
+    commerce_id = listing["commerce_listing_id"]
+    assert client.delete(f"/listings/{listing['id']}", headers=headers(buyer)).status_code == 403
+    assert client.delete(f"/listings/{listing['id']}").status_code == 401
+    assert client.post(
+        f"/auctions/{commerce_id}/bids", headers=headers(buyer), json={"amount_cents": 1000}
+    ).status_code == 200
+    with admin.begin() as connection:
+        connection.execute(
+            text("UPDATE commerce.auctions SET deadline=clock_timestamp()-interval '1 second' WHERE listing_id=:id"),
+            {"id": commerce_id},
+        )
+    assert client.post(f"/auctions/{commerce_id}/finalize", headers=headers(seller)).status_code == 200
+    removed = client.delete(f"/listings/{listing['id']}", headers=headers(seller))
+    assert removed.status_code == 200 and removed.json()["status"] == "archived"
+    with admin.connect() as connection:
+        assert connection.scalar(text('SELECT status FROM public."Listings" WHERE id=:id'), {"id": listing["id"]}) == "Archived"
+        assert connection.scalar(text("SELECT status FROM commerce.listings WHERE id=:id"), {"id": commerce_id}) == "archived"
+        assert connection.scalar(text("SELECT count(*) FROM commerce.purchases WHERE listing_id=:id"), {"id": commerce_id}) == 1
+
+    with admin.begin() as connection:
+        legacy_id = connection.scalar(
+            text('''INSERT INTO public."Listings"
+                (seller_id,title,description,category,condition,selling_type,asking_price,status)
+                VALUES (:seller,'Pending offer item','', 'Furniture','Good','DIRECT',20,'Available')
+                RETURNING id'''),
+            {"seller": seller_id},
+        )
+        connection.execute(
+            text('''INSERT INTO public."DirectOffers" (listing_id,buyer_id,offered_price,status)
+                VALUES (:listing,:buyer,15,'Pending')'''),
+            {"listing": legacy_id, "buyer": buyer_profile_id},
+        )
+    # A pending offer is activity; only the listing is archived, preserving the offer.
+    archived = client.delete(f"/listings/{legacy_id}", headers=headers(seller))
+    assert archived.status_code == 200 and archived.json()["status"] == "archived"
+    with admin.connect() as connection:
+        assert connection.scalar(text('SELECT status FROM public."Listings" WHERE id=:id'), {"id": legacy_id}) == "Archived"
+        assert connection.scalar(text('SELECT count(*) FROM public."DirectOffers" WHERE listing_id=:id'), {"id": legacy_id}) == 1
+
+
+def test_bid_racing_listing_delete_has_no_lost_bid_or_partial_state(catalog):
+    client, admin, seller, buyer, _, _ = catalog
+    response = client.post("/listings", headers=headers(seller), json=draft())
+    assert response.status_code == 201, response.text
+    listing = response.json()
+    commerce_id = listing["commerce_listing_id"]
+    barrier = Barrier(2)
+
+    def bid():
+        barrier.wait(timeout=5)
+        return client.post(f"/auctions/{commerce_id}/bids", headers=headers(buyer), json={"amount_cents": 1000})
+
+    def remove():
+        barrier.wait(timeout=5)
+        return client.delete(f"/listings/{listing['id']}", headers=headers(seller))
+
+    with ThreadPoolExecutor(2) as pool:
+        bid_result, delete_result = list(pool.map(lambda fn: fn(), (bid, remove)))
+    assert delete_result.status_code == 200, delete_result.text
+    with admin.connect() as connection:
+        bids = connection.scalar(text("SELECT count(*) FROM commerce.bids WHERE listing_id=:id"), {"id": commerce_id})
+        catalog_status = connection.scalar(text('SELECT status FROM public."Listings" WHERE id=:id'), {"id": listing["id"]})
+        commerce_status = connection.scalar(text("SELECT status FROM commerce.listings WHERE id=:id"), {"id": commerce_id})
+    if delete_result.json()["status"] == "archived":
+        assert bid_result.status_code == 200
+        assert bids == 1 and catalog_status == "Archived" and commerce_status == "archived"
+    else:
+        assert bid_result.status_code == 404
+        assert bids == 0 and catalog_status is None and commerce_status is None
+
+
+def test_purchase_racing_listing_delete_has_no_invalid_transaction(catalog):
+    client, admin, seller, buyer, _, _ = catalog
+    listing_input = draft()
+    listing_input.update(sale_mode="fixed", asking_price="10.00")
+    listing_input.pop("auction_deadline")
+    response = client.post("/listings", headers=headers(seller), json=listing_input)
+    assert response.status_code == 201, response.text
+    listing = response.json()
+    commerce_id = listing["commerce_listing_id"]
+    barrier = Barrier(2)
+
+    def purchase():
+        barrier.wait(timeout=5)
+        return client.post(f"/listings/{commerce_id}/buy", headers=headers(buyer))
+
+    def remove():
+        barrier.wait(timeout=5)
+        return client.delete(f"/listings/{listing['id']}", headers=headers(seller))
+
+    with ThreadPoolExecutor(2) as pool:
+        purchase_result, delete_result = list(pool.map(lambda fn: fn(), (purchase, remove)))
+    assert delete_result.status_code == 200, delete_result.text
+    with admin.connect() as connection:
+        purchases = connection.scalar(text("SELECT count(*) FROM commerce.purchases WHERE listing_id=:id"), {"id": commerce_id})
+        catalog_status = connection.scalar(text('SELECT status FROM public."Listings" WHERE id=:id'), {"id": listing["id"]})
+        commerce_status = connection.scalar(text("SELECT status FROM commerce.listings WHERE id=:id"), {"id": commerce_id})
+    if delete_result.json()["status"] == "archived":
+        assert purchase_result.status_code == 200
+        assert purchases == 1 and catalog_status == "Archived" and commerce_status == "archived"
+    else:
+        assert purchase_result.status_code == 404
+        assert purchases == 0 and catalog_status is None and commerce_status is None

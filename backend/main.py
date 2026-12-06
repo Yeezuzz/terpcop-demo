@@ -1,4 +1,6 @@
+import json
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from decimal import Decimal
@@ -6,7 +8,8 @@ from functools import lru_cache
 from typing import Annotated, NoReturn
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+import httpx
+from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
@@ -17,10 +20,11 @@ from catalog_commerce import (
     ListingCreate,
     catalog_listing,
     edit_listing,
+    profile_for_auth_user,
     profile_id,
     publish,
 )
-from commerce import Commerce, authenticate, fail
+from commerce import Commerce, authenticate, authenticate_user, fail
 from commerce import engine as commerce_engine
 from database import dispose_engine, get_session
 
@@ -57,18 +61,10 @@ app = FastAPI(
 )
 
 
-class UserCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class ProfileCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    username: str
-    email: str
-
-
-class UserUpdate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    username: str | None = None
-    email: str | None = None
+    username: str = Field(min_length=2, max_length=40)
 
 
 class ListingUpdate(BaseModel):
@@ -97,18 +93,34 @@ def catalog_caller(authorization: str | None = Header(default=None)) -> UUID:
     return authenticate(authorization)
 
 
+def current_auth_user(authorization: str | None = Header(default=None)) -> dict:
+    return authenticate_user(authorization)
+
+
+async def delete_storage_objects(paths: list[str], authorization: str | None) -> None:
+    if not paths:
+        return
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Bearer token required")
+    key = os.getenv("SUPABASE_PUBLISHABLE_KEY") or os.getenv("SUPABASE_ANON_KEY")
+    if not key:
+        raise HTTPException(status_code=503, detail="Supabase Storage is not configured")
+    try:
+        async with httpx.AsyncClient(timeout=8) as client:
+            response = await client.delete(
+                os.environ["SUPABASE_URL"].rstrip("/") + "/storage/v1/object/listing-photos",
+                headers={"Authorization": authorization, "apikey": key},
+                json={"prefixes": paths},
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail="Supabase Storage is unavailable; retry deletion") from exc
+    if response.status_code not in (200, 204, 404):
+        raise HTTPException(status_code=503, detail="Supabase Storage could not delete the listing photos; retry deletion")
+
+
 CatalogSession = Annotated[AsyncSession, Depends(get_session)]
 CatalogCaller = Annotated[UUID, Depends(catalog_caller)]
-
-
-def user_row(row) -> dict:
-    """Return profile fields without exposing the internal Auth UUID."""
-    return {
-        "id": row["id"],
-        "username": row["username"],
-        "email": row["email"],
-        "created_at": row["created_at"],
-    }
+AuthUser = Annotated[dict, Depends(current_auth_user)]
 
 
 @app.get("/")
@@ -128,106 +140,80 @@ async def database_ping(session: CatalogSession):
     return {"message": result.scalar_one()}
 
 
-@app.get("/users")
-async def list_users(session: CatalogSession):
-    try:
-        result = await session.execute(text('SELECT * FROM public."Users" ORDER BY id'))
-    except SQLAlchemyError as exc:
-        raise_database_error(exc)
-    return [user_row(row) for row in result.mappings().all()]
-
-
-@app.get("/me")
-async def current_profile(session: CatalogSession, caller: CatalogCaller):
-    try:
-        user_id = await profile_id(session, caller)
-        username = await session.scalar(
-            text('SELECT username FROM public."Users" WHERE id=:id'), {"id": user_id}
-        )
-    except SQLAlchemyError as exc:
-        raise_database_error(exc)
-    return {"id": user_id, "username": username}
-
-
-@app.post("/users", status_code=201)
-async def create_user(user: UserCreate, session: CatalogSession):
-    try:
-        result = await session.execute(
-            text(
-                'INSERT INTO public."Users" (username, email) '
-                "VALUES (:username, :email) "
-                "RETURNING id, username, email, created_at"
-            ),
-            user.model_dump(),
-        )
-        row = result.mappings().one()
-        await session.commit()
-    except IntegrityError as exc:
-        await session.rollback()
-        raise HTTPException(
-            status_code=409, detail="A user with those details already exists"
-        ) from exc
-    except SQLAlchemyError as exc:
-        await session.rollback()
-        raise_database_error(exc)
-    return user_row(row)
-
-
-@app.get("/users/{user_id}")
-async def get_user(user_id: int, session: CatalogSession):
-    try:
-        result = await session.execute(
-            text(
-                'SELECT id, username, email, created_at FROM public."Users" '
-                "WHERE id = :user_id"
-            ),
-            {"user_id": user_id},
-        )
-    except SQLAlchemyError as exc:
-        raise_database_error(exc)
-    row = result.mappings().first()
-    if row is None:
-        raise HTTPException(status_code=404, detail="User not found")
-    return user_row(row)
-
-
-@app.patch("/users/{user_id}")
-async def update_user(
-    user_id: int,
-    user: UserUpdate,
+@app.get("/profiles/me")
+@app.get("/me", include_in_schema=False)
+async def get_current_profile(
     session: CatalogSession,
+    caller: CatalogCaller,
 ):
-    updates = user.model_dump(exclude_unset=True)
-    if not updates:
-        raise HTTPException(
-            status_code=400, detail="Provide at least one field to update"
-        )
-    if any(value is None for value in updates.values()):
-        raise HTTPException(status_code=400, detail="User fields cannot be null")
-
-    assignments = ", ".join(f"{field} = :{field}" for field in updates)
     try:
-        result = await session.execute(
-            text(
-                f'UPDATE public."Users" SET {assignments} WHERE id = :user_id '
-                "RETURNING id, username, email, created_at"
-            ),
-            {**updates, "user_id": user_id},
-        )
-        row = result.mappings().first()
-        if row is None:
-            await session.rollback()
-            raise HTTPException(status_code=404, detail="User not found")
-        await session.commit()
+        row = await profile_for_auth_user(session, caller)
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Marketplace profile not found")
+    return {"id": row["id"], "username": row["username"], "created_at": row["created_at"]}
+
+
+@app.post("/profiles", status_code=201)
+async def create_current_profile(
+    body: ProfileCreate,
+    response: Response,
+    session: CatalogSession,
+    auth_user: AuthUser,
+):
+    if not auth_user.get("email") or not auth_user.get("email_verified"):
+        raise HTTPException(status_code=403, detail="Confirm your Supabase email before creating a marketplace profile")
+    try:
+        async with session.begin():
+            await session.execute(
+                text("SELECT set_config('request.jwt.claims', :claims, true)"),
+                {"claims": json.dumps({"sub": str(auth_user["id"])})},
+            )
+            existing = (
+                await session.execute(
+                    text('SELECT id, username, created_at FROM public."Users" WHERE auth_user_id=:id FOR UPDATE'),
+                    {"id": auth_user["id"]},
+                )
+            ).mappings().first()
+            already_existed = existing is not None
+            if existing is None:
+                existing = (
+                    await session.execute(
+                        text("""INSERT INTO public.\"Users\" (auth_user_id, username, email)
+                            VALUES (:id, :username, :email)
+                            ON CONFLICT (auth_user_id) WHERE auth_user_id IS NOT NULL DO NOTHING
+                            RETURNING id, username, created_at"""),
+                        {"id": auth_user["id"], "username": body.username, "email": auth_user["email"]},
+                    )
+                ).mappings().first()
+                if existing is None:
+                    existing = (
+                        await session.execute(
+                            text('SELECT id, username, created_at FROM public."Users" WHERE auth_user_id=:id FOR UPDATE'),
+                            {"id": auth_user["id"]},
+                        )
+                    ).mappings().first()
+                    if existing is None:
+                        raise HTTPException(
+                            status_code=409,
+                            detail="Profile could not be created; an existing legacy profile requires verified administrator linking",
+                        )
+                    already_existed = True
+            if existing["username"] != body.username:
+                raise HTTPException(status_code=409, detail="A marketplace profile already exists for this account")
+            if already_existed:
+                response.status_code = 200
+            return {"id": existing["id"], "username": existing["username"], "created_at": existing["created_at"]}
     except IntegrityError as exc:
         await session.rollback()
         raise HTTPException(
-            status_code=409, detail="A user with those details already exists"
+            status_code=409,
+            detail="Username or email already exists; legacy profiles are never linked by email",
         ) from exc
     except SQLAlchemyError as exc:
         await session.rollback()
         raise_database_error(exc)
-    return user_row(row)
 
 
 @app.get("/listings")
@@ -266,7 +252,8 @@ async def list_listings(
         )
     except SQLAlchemyError as exc:
         raise_database_error(exc)
-    return [dict(row) for row in result.mappings().all()]
+    rows = result.mappings().all()
+    return [await catalog_listing(session, row["id"]) for row in rows]
 
 
 @app.get("/users/{user_id}/listings")
@@ -281,7 +268,8 @@ async def list_user_listings(user_id: int, session: CatalogSession):
         )
     except SQLAlchemyError as exc:
         raise_database_error(exc)
-    return [dict(row) for row in result.mappings().all()]
+    rows = result.mappings().all()
+    return [await catalog_listing(session, row["id"]) for row in rows]
 
 
 @app.post("/listings", status_code=201)
@@ -321,6 +309,8 @@ async def update_listing(
         raise HTTPException(
             status_code=400, detail="Provide at least one field to update"
         )
+    if "status" in updates:
+        raise HTTPException(status_code=409, detail="Listing status is managed by marketplace actions")
     try:
         async with session.begin():
             return await edit_listing(session, listing_id, updates, caller)
@@ -330,6 +320,148 @@ async def update_listing(
         ) from exc
     except SQLAlchemyError as exc:
         raise_database_error(exc)
+
+
+async def lock_listing_for_mutation(session: AsyncSession, listing_id: int):
+    initial = (
+        await session.execute(
+            text('SELECT id, seller_id, status, commerce_listing_id FROM public."Listings" WHERE id=:id'),
+            {"id": listing_id},
+        )
+    ).mappings().first()
+    if initial is None:
+        fail(404, "Listing not found")
+    commerce_id = initial["commerce_listing_id"]
+    if commerce_id is not None:
+        # Match bid/finalize lock order: auction, commerce listing, catalog row.
+        await session.execute(
+            text("SELECT listing_id FROM commerce.auctions WHERE listing_id=:id FOR UPDATE"),
+            {"id": commerce_id},
+        )
+        commerce_row = (
+            await session.execute(
+                text("SELECT id, status FROM commerce.listings WHERE id=:id FOR UPDATE"),
+                {"id": commerce_id},
+            )
+        ).mappings().first()
+        if commerce_row is None:
+            fail(404, "Commerce listing not found")
+    row = (
+        await session.execute(
+            text('SELECT id, seller_id, status, commerce_listing_id FROM public."Listings" WHERE id=:id FOR UPDATE'),
+            {"id": listing_id},
+        )
+    ).mappings().first()
+    if row is None:
+        fail(404, "Listing not found")
+    return row, commerce_row if commerce_id is not None else None
+
+
+async def listing_has_activity(session: AsyncSession, listing_id: int, commerce_id):
+    offer = await session.scalar(
+        text('SELECT EXISTS(SELECT 1 FROM public."DirectOffers" WHERE listing_id=:id)'),
+        {"id": listing_id},
+    )
+    if offer:
+        return True
+    if commerce_id is None:
+        return False
+    return bool(await session.scalar(
+        text("""SELECT EXISTS(SELECT 1 FROM commerce.bids WHERE listing_id=:id)
+            OR EXISTS(SELECT 1 FROM commerce.purchases WHERE listing_id=:id)"""),
+        {"id": commerce_id},
+    ))
+
+
+@app.delete("/listings/{listing_id}")
+async def delete_listing(
+    listing_id: int,
+    session: CatalogSession,
+    caller: CatalogCaller,
+    authorization: str | None = Header(default=None),
+):
+    try:
+        async with session.begin():
+            profile = await profile_id(session, caller)
+            row, _commerce_row = await lock_listing_for_mutation(session, listing_id)
+            if row["seller_id"] != profile:
+                fail(403, "Only the seller can delete this listing")
+            commerce_id = row["commerce_listing_id"]
+            active = await listing_has_activity(session, listing_id, commerce_id)
+            if active:
+                if commerce_id is not None:
+                    await session.execute(
+                        text("UPDATE commerce.listings SET status='archived' WHERE id=:id AND status<>'archived'"),
+                        {"id": commerce_id},
+                    )
+                else:
+                    await session.execute(
+                        text('UPDATE public."Listings" SET status=\'Archived\' WHERE id=:id'),
+                        {"id": listing_id},
+                    )
+                return {"listing_id": listing_id, "status": "archived"}
+
+            paths = list((await session.execute(
+                text("SELECT storage_path FROM public.listing_photos WHERE listing_id=:id ORDER BY position"),
+                {"id": listing_id},
+            )).scalars())
+            await delete_storage_objects(paths, authorization)
+            await session.execute(text('DELETE FROM public."Listings" WHERE id=:id'), {"id": listing_id})
+            if commerce_id is not None:
+                await session.execute(text("DELETE FROM commerce.auctions WHERE listing_id=:id"), {"id": commerce_id})
+                await session.execute(text("DELETE FROM commerce.listings WHERE id=:id"), {"id": commerce_id})
+            return {"listing_id": listing_id, "status": "deleted"}
+    except IntegrityError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Listing has related marketplace activity and was not deleted") from exc
+    except SQLAlchemyError as exc:
+        await session.rollback()
+        raise_database_error(exc)
+
+
+@app.delete("/listings/{listing_id}/photos/{photo_id}", status_code=204)
+async def delete_listing_photo(
+    listing_id: int,
+    photo_id: UUID,
+    session: CatalogSession,
+    caller: CatalogCaller,
+    authorization: str | None = Header(default=None),
+):
+    try:
+        async with session.begin():
+            profile = await profile_id(session, caller)
+            row, _ = await lock_listing_for_mutation(session, listing_id)
+            if row["seller_id"] != profile:
+                fail(403, "Only the seller can delete listing photos")
+            if await listing_has_activity(session, listing_id, row["commerce_listing_id"]):
+                fail(409, "Photos on listings with marketplace activity are retained")
+            photo = (
+                await session.execute(
+                    text("SELECT id, storage_path, position FROM public.listing_photos WHERE id=:photo AND listing_id=:listing"),
+                    {"photo": photo_id, "listing": listing_id},
+                )
+            ).mappings().first()
+            if photo is None:
+                return Response(status_code=204)
+            await delete_storage_objects([photo["storage_path"]], authorization)
+            await session.execute(text("DELETE FROM public.listing_photos WHERE id=:id"), {"id": photo_id})
+            following = (
+                await session.execute(
+                    text("SELECT id, position FROM public.listing_photos WHERE listing_id=:listing AND position>:position ORDER BY position"),
+                    {"listing": listing_id, "position": photo["position"]},
+                )
+            ).mappings().all()
+            # Move each next row into the vacancy left by the previous one;
+            # this preserves the immediate UNIQUE(listing_id, position) check.
+            for item in following:
+                await session.execute(
+                    text("UPDATE public.listing_photos SET position=:position WHERE id=:id"),
+                    {"position": item["position"] - 1, "id": item["id"]},
+                )
+    except SQLAlchemyError as exc:
+        await session.rollback()
+        raise_database_error(exc)
+    return Response(status_code=204)
 
 
 @app.get("/directOffers")
@@ -356,6 +488,10 @@ async def create_direct_offer(
             buyer_id = await profile_id(session, caller)
             if offer.buyer_id is not None and offer.buyer_id != buyer_id:
                 fail(403, "buyer_id does not match your marketplace profile")
+            await session.execute(
+                text('SELECT id FROM public."Listings" WHERE id=:id FOR UPDATE'),
+                {"id": listing_id},
+            )
             listing = await catalog_listing(session, listing_id)
             if listing["seller_id"] == buyer_id:
                 fail(403, "Sellers cannot make offers on their own listings")

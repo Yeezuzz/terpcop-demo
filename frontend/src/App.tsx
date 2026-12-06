@@ -5,7 +5,8 @@ import { resetDemoData } from './api/client';
 import { isLiveDemo } from './api/mode';
 import UserSwitcher from './components/UserSwitcher';
 import DemoSignIn from './pages/DemoSignIn';
-import { signOutDemo, useCurrentUser } from './session';
+import { initializeAuth, isAuthInitialized, signOutDemo, useCurrentUser } from './session';
+import ProfileSetup from './pages/ProfileSetup';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const DropPage = lazy(() => import('./pages/DropPage'));
@@ -57,7 +58,7 @@ function Footer() {
   return (
     <footer className="site-footer">
       <div className="container site-footer__inner">
-        <p className="muted">{isLiveDemo ? 'Live local demo' : 'Mock demo data'} · Payment happens in person at pickup.</p>
+        <p className="muted">{isLiveDemo ? 'Live Supabase marketplace' : 'Mock demo data'} · Payment happens in person at pickup.</p>
         <div className="site-footer__tools">
           <DbStatusDot />
           {!isLiveDemo && <button type="button" className="btn btn--ghost site-footer__reset" onClick={handleReset}>
@@ -92,7 +93,7 @@ function TopBar() {
           </NavLink>}
         </nav>
         {isLiveDemo ? (
-          user.id !== 'signed-out' && <button type="button" className="btn btn--ghost" onClick={signOutDemo}>
+          user.id !== 'signed-out' && user.id !== 'auth-loading' && <button type="button" className="btn btn--ghost" onClick={() => void signOutDemo()}>
             Sign out ({user.name})
           </button>
         ) : <UserSwitcher />}
@@ -103,8 +104,14 @@ function TopBar() {
 
 function AppRoutes() {
   const user = useCurrentUser();
+  if (isLiveDemo && !isAuthInitialized()) {
+    return <main id="main" className="site-main"><p className="container page-loading" role="status">Restoring your Supabase session…</p></main>;
+  }
   if (isLiveDemo && user.id === 'signed-out') {
     return <main id="main" className="site-main"><DemoSignIn /></main>;
+  }
+  if (isLiveDemo && user.id === 'profile-required') {
+    return <main id="main" className="site-main"><ProfileSetup /></main>;
   }
   // Keyed by the acting user so switching accounts remounts the page and
   // reloads its data.
@@ -126,6 +133,10 @@ function AppRoutes() {
 }
 
 export default function App() {
+  useEffect(() => {
+    void initializeAuth();
+  }, []);
+
   return (
     <BrowserRouter>
       <a className="skip-link" href="#main">

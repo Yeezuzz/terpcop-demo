@@ -106,6 +106,14 @@ export function getPickup(pickupId: string): Promise<PickupDetails> {
   return isLiveDemo ? live.getPickup(pickupId) : mock.getPickup(pickupId, getCurrentUserId());
 }
 
+export function deleteListing(listingId: string): Promise<'deleted' | 'archived'> {
+  return isLiveDemo ? live.deleteListing(listingId) : Promise.reject(new ApiError('UNAVAILABLE', 'Listing deletion is not available in mock mode.'));
+}
+
+export function deleteListingPhoto(listingId: string, photoId: string): Promise<void> {
+  return isLiveDemo ? live.deleteListingPhoto(listingId, photoId) : Promise.reject(new ApiError('UNAVAILABLE', 'Photo deletion is not available in mock mode.'));
+}
+
 // Demo-only: restore the seed data. No backend route.
 export function resetDemoData(): void {
   mock.resetMockData();

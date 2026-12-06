@@ -12,16 +12,25 @@ import main
 def test_supabase_auth(monkeypatch):
     user = uuid4()
     monkeypatch.setenv("SUPABASE_URL", "http://localhost:54321")
+    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "public-key")
     monkeypatch.setenv("SUPABASE_ANON_KEY", "public-key")
 
     def get(url, headers, timeout):
         assert url == "http://localhost:54321/auth/v1/user"
         assert headers == {"Authorization": "Bearer session", "apikey": "public-key"}
         assert timeout == 5
-        return httpx.Response(200, json={"id": str(user)})
+        return httpx.Response(
+            200,
+            json={"id": str(user), "email": "user@example.com", "email_confirmed_at": "2026-12-06T12:00:00Z"},
+        )
 
     monkeypatch.setattr(commerce.httpx, "get", get)
     assert commerce.authenticate("Bearer session") == user
+    assert commerce.authenticate_user("Bearer session") == {
+        "id": user,
+        "email": "user@example.com",
+        "email_verified": True,
+    }
     with pytest.raises(HTTPException) as exc:
         commerce.authenticate(None)
     assert exc.value.status_code == 401

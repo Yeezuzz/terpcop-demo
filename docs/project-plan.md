@@ -1,8 +1,40 @@
 # TerpCop project brief and working plan
 
-Updated December 5, 2026. Start here for planning and coding in `terpcop-demo`.
+Updated December 6, 2026. Start here for planning and coding in `terpcop-demo`.
 This is a condensed handoff, not a transcript or proof of hosted deployment.
 Keep current decisions here so future work needs only the relevant source files.
+
+## Current Supabase integration work · December 6
+
+- Current branch is `aathy/mock-campus-marketplace`; its six-file diff from
+  `main` is the existing mock campus theme and seed data. Keep that work intact.
+- Live mode now has Supabase Auth password signup/sign-in, refresh, sign-out,
+  a profile onboarding step, and bearer-authenticated FastAPI requests. Mock
+  remains the default and keeps its local demo accounts and storage.
+- `auth.users.id` is the authentication identity. `public."Users"` remains the
+  marketplace profile and seller/buyer foreign-key target, with nullable,
+  unique `auth_user_id` mapping. A matching email never links a legacy profile;
+  existing unlinked users require a separately verified operator workflow.
+- The migration in `supabase/migrations/20261206100000_profiles_photos_archive.sql`
+  adds profile mapping, photo metadata and Storage policies, seller deletion,
+  and archival status support. It has **not** been applied to hosted Supabase.
+  First run `backend/sql/marketplace_live_preflight.sql` in the hosted SQL
+  editor and compare actual table constraints, policies, role grants, and
+  bucket state. Then review/apply the migration through the hosted dashboard.
+  Do not point destructive tests at the hosted database.
+- Photos upload to the public `listing-photos` bucket under
+  `<auth-user-uuid>/<random-name>.jpg`; Storage write/delete policies enforce
+  that folder ownership. FastAPI stores only paths and serves ordered metadata.
+  Deleting a listing with offers, bids, or a purchase archives it to preserve
+  marketplace history. Concurrency uses the existing auction/commerce/catalog
+  row lock order.
+- Configure `VITE_DEMO_MODE=live`, `VITE_SUPABASE_URL`, and
+  `VITE_SUPABASE_PUBLISHABLE_KEY` in the frontend. The browser key is public;
+  `DATABASE_URL` and backend Supabase configuration remain server-side. The
+  checked-in frontend example intentionally defaults to mock mode.
+- Hosted Auth/Storage/CORS settings, hosted schema application, and live
+  account rehearsal remain deployment steps. The code and disposable tests do
+  not prove hosted state has changed.
 
 ## Current handoff · December 5
 

@@ -54,6 +54,30 @@
   border-radius: var(--radius-lg);
 }
 
+.listing-photo-management,
+.listing-manage {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.listing-photo-management h2 {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.listing-photo-management__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
 .listing-page-facts {
   display: flex;
   flex-direction: column;
@@ -163,6 +187,10 @@
 
   .listing-page-facts {
     grid-area: facts;
+  }
+
+  .listing-manage {
+    grid-column: 2;
   }
 }
 

@@ -1,4 +1,4 @@
-import { getAccessToken, getCurrentUserId, getProfile } from '../session';
+import { getAccessToken, getAuthUserId, getCurrentUserId, getProfile } from '../session';
 import {
   ApiError, CATEGORIES, CONDITIONS,
   type ApiErrorCode, type Auction, type AuctionState, type Listing, type ListingDetails,
@@ -20,6 +20,7 @@ interface CatalogRow {
   status: string;
   auction_deadline: string | null;
   created_at: string;
+  photos?: Array<{ id: string; url: string; position: number }>;
 }
 
 interface AuctionRow {
@@ -55,7 +56,7 @@ const fieldNames: Record<string, string> = {
 };
 
 async function request<T>(path: string, method = 'GET', body?: object): Promise<T> {
-  const token = getAccessToken();
+  const token = await getAccessToken();
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
@@ -71,6 +72,7 @@ async function request<T>(path: string, method = 'GET', body?: object): Promise<
     throw new ApiError('UNAVAILABLE', 'Could not reach the live backend.');
   }
   const data = await response.json().catch(() => null);
+  if (response.ok && response.status === 204) return undefined as T;
   if (response.ok && data !== null) return data as T;
   const detail = data?.detail;
   if (Array.isArray(detail)) {
@@ -117,7 +119,8 @@ function summary(row: CatalogRow): ListingSummary {
     category: CATEGORIES.find((category) => category.toLowerCase() === row.category?.toLowerCase()) ?? (row.category || 'Other'),
     condition: CONDITIONS.find((condition) => condition === row.condition.toLowerCase()) ?? 'good',
     mode, price: mode === 'free' ? null : row.price_cents === null ? Number(row.asking_price) : row.price_cents / 100,
-    status, isDemo: false, photos: [], size: null, dropId: null,
+    status, isDemo: false, photos: (row.photos ?? []).map((photo) => photo.url),
+    photoItems: row.photos ?? [], size: null, dropId: null,
     pickupLocation: '', pickupWindowStart: '', pickupWindowEnd: '', createdAt: row.created_at,
   };
   const auction: Auction | null = mode === 'auction' && row.auction_deadline ? {
@@ -163,16 +166,69 @@ export async function publishListing(input: PublishListingInput): Promise<Listin
   const auctionDeadline = input.mode === 'auction'
     ? new Date(Date.now() + (input.durationMinutes ?? 0) * 60_000).toISOString()
     : undefined;
-  const row = await request<CatalogRow>('/listings', 'POST', {
-    title: input.title, description: input.description,
-    category: capitalized(input.category), condition: capitalized(input.condition),
-    asking_price: (input.price ?? 0).toFixed(2),
-    classification: input.mode === 'free' ? 'giveaway' : 'paid',
-    sale_mode: input.mode === 'free' ? 'claim' : input.mode,
-    auction_deadline: auctionDeadline, pickup_location: input.pickupLocation,
-    pickup_start: input.pickupWindowStart, pickup_end: input.pickupWindowEnd,
-  });
-  return summary(row).listing;
+  const token = await getAccessToken();
+  const authUserId = getAuthUserId();
+  const { key, url } = {
+    key: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string,
+    url: (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, ''),
+  };
+  if (!token || !authUserId || !key || !url) throw new ApiError('AUTH_REQUIRED', 'Sign in before publishing.');
+  const paths: string[] = [];
+  async function removeUnattachedPhotos() {
+    if (!paths.length) return;
+    try {
+      await fetch(`${url}/storage/v1/object/listing-photos`, {
+        method: 'DELETE',
+        headers: { apikey: key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prefixes: paths }),
+      });
+    } catch {
+      // The listing request's error remains primary; an operator can clean up
+      // any orphaned object if Supabase Storage is unreachable as well.
+    }
+  }
+
+  try {
+    for (const dataUrl of input.photos) {
+      const blob = await (await fetch(dataUrl)).blob();
+      const path = `${authUserId}/${crypto.randomUUID()}.jpg`;
+      const response = await fetch(`${url}/storage/v1/object/listing-photos/${path.split('/').map(encodeURIComponent).join('/')}`, {
+        method: 'POST',
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'image/jpeg',
+          'x-upsert': 'false',
+        },
+        body: blob,
+      });
+      if (!response.ok) throw new ApiError('UNAVAILABLE', 'Could not upload a listing photo. Check your session and retry.');
+      paths.push(path);
+    }
+    const row = await request<CatalogRow>('/listings', 'POST', {
+      title: input.title, description: input.description,
+      category: capitalized(input.category), condition: capitalized(input.condition),
+      asking_price: (input.price ?? 0).toFixed(2),
+      classification: input.mode === 'free' ? 'giveaway' : 'paid',
+      sale_mode: input.mode === 'free' ? 'claim' : input.mode,
+      auction_deadline: auctionDeadline, pickup_location: input.pickupLocation,
+      pickup_start: input.pickupWindowStart, pickup_end: input.pickupWindowEnd,
+      photos: paths,
+    });
+    return summary(row).listing;
+  } catch (error) {
+    await removeUnattachedPhotos();
+    throw error;
+  }
+}
+
+export async function deleteListing(id: string): Promise<'deleted' | 'archived'> {
+  const result = await request<{ status: 'deleted' | 'archived' }>(catalogPath(id), 'DELETE');
+  return result.status;
+}
+
+export function deleteListingPhoto(id: string, photoId: string): Promise<void> {
+  return request<void>(`${catalogPath(id)}/photos/${encodeURIComponent(photoId)}`, 'DELETE');
 }
 
 async function auctionRequest(id: string, suffix = '', method = 'GET', body?: object): Promise<AuctionState> {

@@ -1,5 +1,49 @@
 # TerpCop catalog, auctions, and checkout
 
+## Current Supabase Auth and profile integration · December 6, 2026
+
+This section supersedes the December 5 live-mode and hosted-schema notes below.
+FastAPI is the marketplace database boundary; database credentials stay in the
+backend. Live mode talks to Supabase Auth for password signup/sign-in/refresh,
+then calls `GET /profiles/me` and `POST /profiles` for its marketplace profile.
+The browser attaches the Auth access token to FastAPI requests. Supabase Auth
+is the user identity source; `public."Users"` remains the profile table and
+foreign-key target. `auth_user_id` is the explicit link. Never link by email;
+legacy profiles with matching email remain unclaimed until an operator
+verifies and performs an explicit account-linking workflow.
+
+`supabase/migrations/20261206100000_profiles_photos_archive.sql` is a proposed
+hosted dashboard migration, not an applied hosted change. Before applying it,
+run `backend/sql/marketplace_live_preflight.sql` in the hosted SQL editor and
+review existing `Users`/`Listings` constraints, marketplace role grants and
+policies, and Storage bucket policies. The migration expects the earlier
+commerce bridge and `private.request_user_id()` setup. It adds profile Auth
+mapping, ordered listing-photo metadata, an owner-scoped public Storage bucket,
+seller delete/archive policies, and `archived` commerce/catalog states. Check
+existing catalog status-check constraints against the new `Archived` value
+before applying; hosted schema management is dashboard-only. Apply the SQL
+there after review and record the resulting schema state in the PR.
+
+Photos upload to `listing-photos/<auth-uuid>/<random-name>.jpg` under Storage
+RLS. FastAPI persists paths only after verifying the caller profile, and the
+listing API returns ordered public image URLs. Deletion archives listings with
+any offer, bid, or purchase; otherwise it removes listing metadata and uploaded
+objects. Listing mutations lock auction, commerce listing, then catalog row.
+
+For live mode, set frontend `VITE_DEMO_MODE=live`, `VITE_SUPABASE_URL`, and
+`VITE_SUPABASE_PUBLISHABLE_KEY`; keep backend `DATABASE_URL`, `SUPABASE_URL`,
+and its public Auth/Storage key in the backend environment. The committed
+frontend example remains `VITE_DEMO_MODE=mock`. Mock identity switching and
+seeded functionality remain isolated from Supabase.
+
+Hosted migration, Auth confirmation settings, redirect/CORS configuration,
+Storage policy behavior, and multi-account live rehearsal remain to be verified
+against the actual hosted project. The current code and disposable tests make
+no claim that hosted records have already changed.
+
+The notes below record the earlier December 5 commerce rehearsal and are useful
+for API/background context, but do not describe the current hosted Auth rollout.
+
 Demo Wednesday, December 9, 2026 at 7:00 p.m. ET. This pass integrates team base `18d508d209457c67cd3b68f41738adea1c06fa24` with the verified catalog integration at `d6baebf`. TerpCop is a UMD student marketplace for furniture, textbooks, electronics, clothing, and other campus items.
 
 ## Wes and Aathy

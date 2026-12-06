@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { getListing } from '../api/client';
+import { deleteListing, deleteListingPhoto, getListing } from '../api/client';
 import { buttonClassName } from '../components/buttonStyles';
 import Button from '../components/Button';
 import ListingGallery from '../components/ListingGallery';
@@ -12,6 +12,7 @@ import ClaimPanel from '../components/listing/ClaimPanel';
 import '../components/listing/listing.css';
 import { formatDropDate, formatWindow } from '../format';
 import { useCurrentUser } from '../session';
+import { isLiveDemo } from '../api/mode';
 import { ApiError, type ListingDetails } from '../types';
 
 type LoadResult =
@@ -34,6 +35,9 @@ export default function ListingPage() {
   const user = useCurrentUser();
   const [result, setResult] = useState<LoadResult | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [manageError, setManageError] = useState('');
+  const [deletion, setDeletion] = useState<'deleted' | 'archived' | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -99,7 +103,40 @@ export default function ListingPage() {
   }
 
   const { listing, auction, drop, seller, pickupId } = current.details;
+  const isSeller = user.id === listing.sellerId;
   const pickupWindow = formatWindow(listing.pickupWindowStart, listing.pickupWindowEnd);
+
+  async function removePhoto(photoId: string) {
+    setManageError('');
+    try {
+      await deleteListingPhoto(listing.id, photoId);
+      setAttempt((value) => value + 1);
+    } catch (caught) {
+      setManageError(caught instanceof Error ? caught.message : 'Could not delete that photo.');
+    }
+  }
+
+  async function removeListing() {
+    setDeleting(true);
+    setManageError('');
+    try {
+      setDeletion(await deleteListing(listing.id));
+    } catch (caught) {
+      setManageError(caught instanceof Error ? caught.message : 'Could not delete this listing.');
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  if (deletion) {
+    return (
+      <div className="container listing-page">
+        <PageHeader title={deletion === 'archived' ? 'Listing archived' : 'Listing deleted'}
+          description={deletion === 'archived' ? 'This listing is hidden from browse. Its offers, bids, pickup, and photos are retained.' : 'The listing and its photos were removed.'} />
+        <Link to="/" className={buttonClassName('secondary')}>Browse listings</Link>
+      </div>
+    );
+  }
 
   const eyebrow = drop ? (
     <Link to={`/drops/${drop.id}`} className="listing-page-drop-link">
@@ -132,6 +169,17 @@ export default function ListingPage() {
 
         <div className="listing-page-media">
           <ListingGallery key={listing.id} listing={listing} />
+          {isLiveDemo && isSeller && listing.photoItems?.length ? (
+            <section className="listing-photo-management" aria-label="Manage listing photos">
+              <h2>Manage photos</h2>
+              {listing.photoItems.map((photo, index) => (
+                <div className="listing-photo-management__row" key={photo.id}>
+                  <span>Photo {index + 1}</span>
+                  <Button variant="secondary" onClick={() => void removePhoto(photo.id)}>Remove photo</Button>
+                </div>
+              ))}
+            </section>
+          ) : null}
         </div>
 
         <div className="listing-page-facts">
@@ -183,6 +231,14 @@ export default function ListingPage() {
             <ClaimPanel key={listing.id} listing={listing} userId={user.id} pickupId={pickupId} />
           )}
         </div>
+        {isLiveDemo && isSeller && (
+          <section className="listing-manage" aria-label="Manage listing">
+            <Button variant="secondary" loading={deleting} loadingLabel="Removing listing…" onClick={() => void removeListing()}>
+              Delete listing
+            </Button>
+            {manageError && <p className="field-error" role="alert">{manageError}</p>}
+          </section>
+        )}
       </div>
     </div>
   );

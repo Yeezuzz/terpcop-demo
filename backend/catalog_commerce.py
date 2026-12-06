@@ -1,6 +1,7 @@
 """Join Jason's catalog IDs and seller profiles to the commerce transaction model."""
 
 import json
+import os
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -34,6 +35,7 @@ class ListingCreate(BaseModel):
     pickup_start: AwareDatetime
     pickup_end: AwareDatetime
     auction_deadline: AwareDatetime | None = None
+    photos: list[str] = Field(default_factory=list, max_length=10)
 
     @property
     def catalog_selling_type(self):
@@ -73,8 +75,33 @@ async def profile_id(session, auth_user_id: UUID):
     return seller
 
 
+async def profile_for_auth_user(session, auth_user_id: UUID):
+    await session.execute(
+        text("SELECT set_config('request.jwt.claims', :claims, true)"),
+        {"claims": json.dumps({"sub": str(auth_user_id)})},
+    )
+    return (
+        await session.execute(
+            text('SELECT id, username, email, created_at FROM public."Users" WHERE auth_user_id=:id'),
+            {"id": auth_user_id},
+        )
+    ).mappings().first()
+
+
+def photo_url(path: str) -> str:
+    base = os.environ["SUPABASE_URL"].rstrip("/")
+    from urllib.parse import quote
+
+    return f"{base}/storage/v1/object/public/listing-photos/{quote(path, safe='/')}"
+
+
 async def publish(session, listing: ListingCreate, auth_user_id: UUID):
     seller_id = await profile_id(session, auth_user_id)
+    if len(listing.photos) > 10 or any(
+        not path.startswith(f"{auth_user_id}/") or ".." in path.split("/")
+        for path in listing.photos
+    ):
+        fail(403, "Photos must belong to the authenticated user")
     if listing.seller_id is not None and listing.seller_id != seller_id:
         fail(403, "seller_id does not match your marketplace profile")
     if listing.auction_deadline is not None:
@@ -103,6 +130,12 @@ async def publish(session, listing: ListingCreate, auth_user_id: UUID):
             RETURNING id"""),
         values,
     )
+    for position, path in enumerate(listing.photos):
+        await session.execute(
+            text("""INSERT INTO public.listing_photos (listing_id, storage_path, position)
+                VALUES (:listing_id, :path, :position)"""),
+            {"listing_id": catalog_id, "path": path, "position": position},
+        )
     if listing.sale_mode == "auction":
         await session.execute(
             text("""INSERT INTO commerce.auctions (listing_id,deadline,starting_price_cents)
@@ -124,7 +157,18 @@ async def catalog_listing(session, listing_id):
     )
     if row is None:
         fail(404, "Listing not found")
-    return dict(row)
+    result = dict(row)
+    photos = (
+        await session.execute(
+            text("SELECT id, storage_path, position FROM public.listing_photos WHERE listing_id=:id ORDER BY position"),
+            {"id": listing_id},
+        )
+    ).mappings().all()
+    result["photos"] = [
+        {"id": str(photo["id"]), "url": photo_url(photo["storage_path"]), "position": photo["position"]}
+        for photo in photos
+    ]
+    return result
 
 
 async def edit_listing(session, listing_id, updates, auth_user_id):
