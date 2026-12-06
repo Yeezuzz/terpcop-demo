@@ -1,4 +1,4 @@
-﻿# Repository Guidelines
+# Repository Guidelines
 
 ## Planning Context
 
@@ -17,7 +17,7 @@ FastAPI is the server-side integration point for Supabase. Keep database credent
 
 Run frontend commands from `frontend/`: `bun install` installs dependencies, `bun run dev` starts Vite, `bun run build` type-checks and builds, `bun run lint` runs ESLint, and `bun run preview` serves a production build.
 
-Run backend commands from `backend/`: `uv sync` installs Python dependencies and `uv run fastapi dev` starts FastAPI at `http://localhost:8000`. The backend connects to the hosted Supabase database; there is no local Supabase stack or CLI workflow.
+Run backend commands from `backend/`: `uv sync` installs Python dependencies and `uv run fastapi dev` starts FastAPI at `http://localhost:8000`. The default hosted workflow uses TerpCop DB with local FastAPI and Vite. See [the hosted demo guide](docs/hosted-demo.md). The [disposable Docker rehearsal](docs/presenter-demo.md) remains an isolated fallback. Never run its setup, reset, or destructive tests on the shared project.
 
 ## Style and Changes
 

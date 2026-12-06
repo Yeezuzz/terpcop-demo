@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { isLiveDemo } from './api/mode';
+import { supabaseAuthOrigin } from './api/supabaseAuth';
 import type { Profile, UserId } from './types';
 
 // Demo accounts. The acting user lives in sessionStorage, so each browser tab
@@ -40,17 +41,14 @@ export function getAccessToken(): string | null {
 export async function signInDemo(email: string, password: string): Promise<void> {
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
   const configuredUrl = import.meta.env.VITE_SUPABASE_URL;
-  if (!key || !configuredUrl) throw new Error('Configure the local Supabase URL and public key.');
-  const url = new URL(configuredUrl);
-  if (url.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
-    throw new Error('Live demo sign-in requires a loopback Supabase URL.');
-  }
+  if (!key || !configuredUrl) throw new Error('Configure the Supabase project URL and publishable key.');
+  const url = supabaseAuthOrigin(configuredUrl);
   const response = await fetch(new URL('/auth/v1/token?grant_type=password', url), {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
   });
-  if (!response.ok) throw new Error(response.status < 500 ? 'Sign-in failed. Check your local demo credentials.' : 'Local Supabase Auth is unavailable.');
+  if (!response.ok) throw new Error(response.status < 500 ? 'Sign-in failed. Check your demo account and password.' : 'Supabase Auth is unavailable.');
   const auth: { access_token: string; expires_in: number } = await response.json();
   const profileResponse = await fetch('/api/me', {
     headers: { Authorization: `Bearer ${auth.access_token}` },

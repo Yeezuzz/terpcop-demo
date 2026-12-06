@@ -48,7 +48,7 @@ export default function DemoSignIn() {
         </aside>
 
         <div className="sign-in__panel">
-          <p className="sign-in__eyebrow">Live local demo</p>
+          <p className="sign-in__eyebrow">Live demo</p>
           <h1 className="sign-in__title">Sign in</h1>
           <p className="sign-in__reason">{reasonFor(next)}</p>
 

@@ -4,6 +4,10 @@ Updated December 5, 2026. Start here for planning and coding in `terpcop-demo`.
 This is a condensed handoff, not a transcript or proof of hosted deployment.
 Keep current decisions here so future work needs only the relevant source files.
 
+## Hosted demo decision · December 6
+
+Use **TerpCop DB** for hosted Auth and Postgres, with FastAPI and Vite on the presenting laptop. Follow the [hosted demo guide](hosted-demo.md). Jason confirms the project, schema, restricted role, and linked local-to-the-project demo accounts. Wes checks the seller UI, Aathy checks the buyer UI, and Nihal integrates and records a complete three-session run. The earlier disposable browser rehearsal remains evidence for local mode. Hosted readiness still requires its own verification.
+
 ## Current handoff · December 5
 
 - GitHub confirms `WesleyLim3` has pull and push permission on [Yeezuzz/terpcop-demo](https://github.com/Yeezuzz/terpcop-demo). At the initial access check, remote `main` pointed to `281580e`. Wes subsequently fast-forwarded `wes/seller-frontend` to `377f3b4` and successfully published it with an upstream at `origin/wes/seller-frontend`.

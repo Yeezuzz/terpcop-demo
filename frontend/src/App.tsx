@@ -66,7 +66,7 @@ function Footer() {
     <footer className="site-footer">
       <div className="container site-footer__inner">
         <p className="muted">
-          {isLiveDemo ? 'Live local demo' : 'Mock demo data'} · Payment happens in person at pickup ·{' '}
+          {isLiveDemo ? 'Live demo' : 'Mock demo data'} · Payment happens in person at pickup ·{' '}
           <Link to="/welcome">About TerpCop</Link>
         </p>
         <div className="site-footer__tools">
