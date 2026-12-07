@@ -153,8 +153,10 @@ export function applyDraft(values: SellFormValues, draft: ListingDraft): SellFor
     // Legacy apparel drafts do not identify a men's or women's subcategory.
     category: SELL_CATEGORIES.find((item) => item.toLowerCase() === draft.category.toLowerCase()) ?? '',
     dropId: draft.suggestedDropId ?? '',
-    size: sizeRequired(draft.category) ? draft.size ?? '' : '',
+    size: sizeRequired(draft.category) ? values.size || draft.size || '' : '',
     condition: values.condition,
+    brand: values.brand || draft.brand || '',
+    color: values.color || draft.color || '',
   };
 }
 
