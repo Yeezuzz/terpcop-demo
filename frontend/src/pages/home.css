@@ -34,9 +34,9 @@
 .home-hero__wordmark {
   margin: 0;
   color: var(--home-paper);
-  font-size: clamp(3.5rem, 2rem + 6vw, 7rem);
-  font-weight: 900;
-  letter-spacing: -0.045em;
+  font-size: clamp(3rem, 1.8rem + 5vw, 5.5rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
   line-height: 1;
   /* Room for the descender of the "p" above the yellow rule. */
   padding-bottom: 0.08em;
@@ -118,8 +118,8 @@
 .home-feed__title {
   margin: 0;
   font-size: var(--font-size-xl);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .home-feed__count {

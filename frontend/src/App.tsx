@@ -18,11 +18,6 @@ const PickupsPage = lazy(() => import('./pages/PickupsPage'));
 const PickupDetailPage = lazy(() => import('./pages/PickupDetailPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
-// Routes that use the black, white and yellow campus theme.
-function isCampusPath(pathname: string): boolean {
-  return ['/', '/welcome', '/sell', '/pickups', SIGN_IN_PATH].includes(pathname) || pathname.startsWith('/pickups/');
-}
-
 type DbStatus = 'checking' | 'connected' | 'offline';
 
 function DbStatusDot() {
@@ -90,7 +85,7 @@ function TopBar() {
 
   return (
     <header
-      className={['top-bar', isCampusPath(location.pathname) && 'top-bar--campus', isHome && 'top-bar--home']
+      className={['top-bar', 'top-bar--campus', isHome && 'top-bar--home']
         .filter(Boolean)
         .join(' ')}
     >
@@ -153,11 +148,10 @@ function SignInRoute() {
 
 function AppRoutes() {
   const user = useCurrentUser();
-  const { pathname } = useLocation();
   // Keyed by the acting user so switching accounts remounts the page and
   // reloads its data.
   return (
-    <main id="main" className={isCampusPath(pathname) ? 'site-main site-main--campus' : 'site-main'} key={user.id}>
+    <main id="main" className="site-main site-main--campus" key={user.id}>
       <Suspense fallback={<p className="container page-loading">Loading…</p>}>
         <Routes>
           <Route path="/" element={<HomePage />} />

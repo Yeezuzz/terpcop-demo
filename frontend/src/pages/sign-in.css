@@ -4,10 +4,11 @@
   place-items: center;
   min-height: calc(100vh - var(--topbar-height) - 8rem);
   padding: var(--space-6) var(--space-4);
-  /* A soft red glow behind the card on the white page. */
+  /* The same light engineering grid as the welcome page. */
   background:
-    radial-gradient(60% 50% at 50% 0%, rgba(226, 24, 51, 0.08), rgba(226, 24, 51, 0) 70%),
-    var(--home-paper);
+    linear-gradient(rgba(17, 17, 17, 0.05) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, rgba(17, 17, 17, 0.05) 1px, transparent 1px) 0 0 / 32px 32px,
+    #f6f6f6;
 }
 
 .sign-in__card {
@@ -19,7 +20,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--home-paper);
-  box-shadow: 0 18px 48px rgba(17, 17, 17, 0.12);
+  box-shadow: 6px 6px 0 var(--home-ink);
 }
 
 /* ---- Brand panel ---- */
@@ -35,8 +36,8 @@
 .sign-in__wordmark {
   margin: 0;
   font-size: clamp(2.5rem, 1.8rem + 3vw, 3.75rem);
-  font-weight: 900;
-  letter-spacing: -0.045em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   line-height: 1;
 }
 
@@ -101,8 +102,8 @@
 .sign-in__title {
   margin: 0;
   font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
-  font-weight: 900;
-  letter-spacing: -0.03em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .sign-in__reason {
