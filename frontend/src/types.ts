@@ -136,6 +136,46 @@ export interface ListingDraft {
   suggestedDropId: string | null;
   // The mock uses 'live' for its filename-based example and 'saved' for the canned example.
   source: 'live' | 'saved';
+  brand?: string;
+  color?: string;
+  visibleWear?: string;
+  pricingIdentity?: string;
+  questions?: string[];
+}
+
+export interface DraftFacts {
+  condition: Condition | null;
+  wear: string;
+  brand: string;
+  color: string;
+  size: string;
+  yearsOwned: string;
+  originalPrice: string;
+}
+
+export interface LivePriceInput {
+  title: string;
+  category: SellerCategory | '';
+  identity: string;
+  condition: Condition | null;
+  wear: string;
+  brand: string;
+  size: string;
+}
+
+export type ComparablePriceType = 'used sold' | 'used asking' | 'new retail';
+
+export interface LivePriceQuote {
+  amount: number | null;
+  lowCents: number | null;
+  highCents: number | null;
+  sampleCount: number;
+  basis: Exclude<ComparablePriceType, 'new retail'> | null;
+  checkedOn: string;
+  wearExplanation: string;
+  limitation: string | null;
+  sources: { type: ComparablePriceType; cents: number; condition: Condition; date: string; label: string; url: string }[];
+  searchSuggestions: { url: string; label: string }[];
 }
 
 export interface PriceSuggestion {

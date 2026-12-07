@@ -144,6 +144,19 @@ export function initialValues(): SellFormValues {
   };
 }
 
+export const DRAFT_FACT_FIELDS = ['brand', 'color', 'size'] as const;
+export type DraftFactField = (typeof DRAFT_FACT_FIELDS)[number];
+
+export function withoutDraftFacts(
+  values: SellFormValues,
+  draftedFacts: ReadonlySet<DraftFactField>,
+): SellFormValues {
+  if (!draftedFacts.size) return values;
+  const sellerValues = { ...values };
+  for (const field of draftedFacts) sellerValues[field] = '';
+  return sellerValues;
+}
+
 // Replaces the item fields with the draft; keeps pricing and pickup choices.
 export function applyDraft(values: SellFormValues, draft: ListingDraft): SellFormValues {
   return {
@@ -153,8 +166,10 @@ export function applyDraft(values: SellFormValues, draft: ListingDraft): SellFor
     // Legacy apparel drafts do not identify a men's or women's subcategory.
     category: SELL_CATEGORIES.find((item) => item.toLowerCase() === draft.category.toLowerCase()) ?? '',
     dropId: draft.suggestedDropId ?? '',
-    size: sizeRequired(draft.category) ? draft.size ?? '' : '',
+    size: sizeRequired(draft.category) ? values.size || draft.size || '' : '',
     condition: values.condition,
+    brand: values.brand || draft.brand || '',
+    color: values.color || draft.color || '',
   };
 }
 

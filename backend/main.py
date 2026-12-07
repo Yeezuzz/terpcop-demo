@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -6,8 +7,8 @@ from functools import lru_cache
 from typing import Annotated, NoReturn
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, Header, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +24,14 @@ from catalog_commerce import (
 from commerce import Commerce, authenticate, fail
 from commerce import engine as commerce_engine
 from database import dispose_engine, get_session
+from gemini_listings import (
+    MAX_FACTS,
+    ProviderUnavailable,
+    bounded_body,
+    draft_listing,
+    read_photo,
+)
+from listing_prices import PriceInput, price_listing
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +108,62 @@ def catalog_caller(authorization: str | None = Header(default=None)) -> UUID:
 
 CatalogSession = Annotated[AsyncSession, Depends(get_session)]
 CatalogCaller = Annotated[UUID, Depends(catalog_caller)]
+
+
+async def linked_seller(caller: CatalogCaller, session: CatalogSession) -> int:
+    try:
+        async with session.begin():
+            return await profile_id(session, caller)
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+
+
+LinkedSeller = Annotated[int, Depends(linked_seller)]
+gemini_slots = asyncio.Semaphore(4)
+
+
+@app.post("/drafts")
+async def create_photo_draft(
+    request: Request, response: Response, _seller: LinkedSeller
+):
+    response.headers["Cache-Control"] = "no-store"
+    if gemini_slots.locked():
+        fail(429, "Photo drafting is busy. Try again shortly.")
+    try:
+        async with gemini_slots:
+            photo, facts = await read_photo(request)
+            return await draft_listing(photo, facts)
+    except ProviderUnavailable:
+        fail(
+            503,
+            "Live drafting is unavailable. Retry, enter details, or choose the saved example.",
+        )
+
+
+@app.post("/price-suggestions")
+async def check_listing_prices(
+    request: Request, response: Response, _seller: LinkedSeller
+):
+    response.headers["Cache-Control"] = "no-store"
+    if gemini_slots.locked():
+        fail(429, "Price lookup is busy. Try again shortly.")
+    try:
+        async with gemini_slots:
+            async with asyncio.timeout(8):
+                data = bytearray()
+                async for chunk in bounded_body(request, MAX_FACTS):
+                    data.extend(chunk)
+            item = PriceInput.model_validate_json(data)
+            return await price_listing(item)
+    except ValidationError:
+        fail(422, "Check the item identity, category and condition.")
+    except TimeoutError:
+        fail(408, "Price request timed out. Try again.")
+    except ProviderUnavailable:
+        fail(
+            503,
+            "Current prices are unavailable. Your draft and asking price are still editable.",
+        )
 
 
 def user_row(row) -> dict:

@@ -6,11 +6,18 @@ interface ItemFactsFieldsProps {
   values: SellFormValues;
   errors: FieldErrors;
   onChange: (patch: Partial<SellFormValues>) => void;
+  conditionConfirmed?: boolean;
+  onConditionConfirmed?: (value: boolean) => void;
+  visibleWear?: string;
+  onVisibleWear?: (value: string) => void;
 }
 
-export default function ItemFactsFields({ values, errors, onChange }: ItemFactsFieldsProps) {
+export default function ItemFactsFields({
+  values, errors, onChange, conditionConfirmed, onConditionConfirmed, visibleWear, onVisibleWear,
+}: ItemFactsFieldsProps) {
   return (
     <div className="sell-fields">
+      <h3>Condition and wear</h3>
       <div className="sell-grid">
         <SellField name="condition" label="Condition" error={errors.condition}>
           {(control) => (
@@ -63,6 +70,15 @@ export default function ItemFactsFields({ values, errors, onChange }: ItemFactsF
         </SellField>
       </div>
 
+      {onVisibleWear && (
+        <label className="field-label">
+          Visible marks in the photo
+          <textarea className="textarea" rows={2} maxLength={500} value={visibleWear}
+            onChange={(event) => onVisibleWear(event.target.value)} />
+          <span className="field-hint">Review these observations. Enter anything you confirm under Known damage.</span>
+        </label>
+      )}
+
       <SellField
         name="damage"
         label="Known damage"
@@ -81,6 +97,13 @@ export default function ItemFactsFields({ values, errors, onChange }: ItemFactsF
           />
         )}
       </SellField>
+      {onConditionConfirmed && (
+        <label>
+          <input type="checkbox" checked={conditionConfirmed}
+            onChange={(event) => onConditionConfirmed(event.target.checked)} />
+          {' '}I confirm the condition and known damage for pricing
+        </label>
+      )}
       <details className="sell-more">
         <summary>More details</summary>
         <div className="sell-fields">

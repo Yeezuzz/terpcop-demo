@@ -12,6 +12,7 @@ import main
 def test_supabase_auth(monkeypatch):
     user = uuid4()
     monkeypatch.setenv("SUPABASE_URL", "http://localhost:54321")
+    monkeypatch.delenv("SUPABASE_PUBLISHABLE_KEY", raising=False)
     monkeypatch.setenv("SUPABASE_ANON_KEY", "public-key")
 
     def get(url, headers, timeout):
