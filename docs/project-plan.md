@@ -4,6 +4,14 @@ Updated December 5, 2026. Start here for planning and coding in `terpcop-demo`.
 This is a condensed handoff, not a transcript or proof of hosted deployment.
 Keep current decisions here so future work needs only the relevant source files.
 
+## Marketplace frontend · December 7
+
+The photo-first frontend branch builds on the published-photo branch. Search, category and sort use URL parameters. Ending soon includes up to four open auctions in their last hour. Live cards show the starting amount from the catalog and signed-in details poll for the current bid. Visual review used original fixtures on disposable local Supabase only. The hosted prerequisites below still apply.
+
+## Published listing photos · December 7
+
+The photo branch connects Sell, Home and detail through ordered public Supabase Storage JPEGs. [Hosted setup](hosted-demo.md) requires the photo migration, bucket and server-only secret before rollout. Verified on disposable Supabase. Hosted configuration and legacy photo backfill remain separate. Earlier generic-image notes below describe previous builds.
+
 ## Hosted demo decision · December 6
 
 Use **TerpCop DB** for hosted Auth and Postgres, with FastAPI and Vite on the presenting laptop. Follow the [hosted demo guide](hosted-demo.md). Jason confirms the project, schema, restricted role, and linked local-to-the-project demo accounts. Wes checks the seller UI, Aathy checks the buyer UI, and Nihal integrates and records a complete three-session run. The earlier disposable browser rehearsal remains evidence for local mode. Hosted readiness still requires its own verification.

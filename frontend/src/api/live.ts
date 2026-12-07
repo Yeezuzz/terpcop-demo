@@ -7,6 +7,7 @@ import {
 } from '../types';
 
 interface CatalogRow {
+  photos?: string[];
   id: number | string;
   seller_id: number | string;
   commerce_listing_id: string | null;
@@ -130,7 +131,7 @@ function summary(row: CatalogRow): ListingSummary {
     category: CATEGORIES.find((category) => category.toLowerCase() === row.category?.toLowerCase()) ?? (row.category || 'Other'),
     condition: CONDITIONS.find((condition) => condition === row.condition.toLowerCase()) ?? 'good',
     mode, price: mode === 'free' ? null : row.price_cents === null ? Number(row.asking_price) : row.price_cents / 100,
-    status, isDemo: false, photos: [], size: null, dropId: null,
+    status, isDemo: false, photos: row.photos ?? [], size: null, dropId: null,
     pickupLocation: '', pickupWindowStart: '', pickupWindowEnd: '', createdAt: row.created_at,
   };
   const auction: Auction | null = mode === 'auction' && row.auction_deadline ? {
@@ -171,12 +172,14 @@ export async function getListing(id: string): Promise<ListingDetails> {
   return { ...data, drop: null, seller: getProfile(listing.sellerId), pickupId: null };
 }
 
-export async function publishListing(input: PublishListingInput): Promise<Listing> {
+export async function publishListing(input: PublishListingInput, draftId: string): Promise<Listing> {
   const capitalized = (value: string) => value[0].toUpperCase() + value.slice(1);
   const auctionDeadline = input.mode === 'auction'
     ? new Date(Date.now() + (input.durationMinutes ?? 0) * 60_000).toISOString()
     : undefined;
-  const row = await request<CatalogRow>('/listings', 'POST', {
+  const form = new FormData();
+  form.append('draft_id', draftId);
+  form.append('listing', JSON.stringify({
     title: input.title, description: input.description,
     category: capitalized(input.category), condition: capitalized(input.condition),
     asking_price: (input.price ?? 0).toFixed(2),
@@ -184,7 +187,13 @@ export async function publishListing(input: PublishListingInput): Promise<Listin
     sale_mode: input.mode === 'free' ? 'claim' : input.mode,
     auction_deadline: auctionDeadline, pickup_location: input.pickupLocation,
     pickup_start: input.pickupWindowStart, pickup_end: input.pickupWindowEnd,
-  });
+  }));
+  for (const url of input.photos) {
+    // The picker has already resized these local JPEG previews in gallery order.
+    const photo = await (await fetch(url)).blob();
+    form.append('photos', photo, 'photo.jpg');
+  }
+  const row = await request<CatalogRow>('/listings/with-photos', 'POST', form, AbortSignal.timeout(90_000));
   return summary(row).listing;
 }
 

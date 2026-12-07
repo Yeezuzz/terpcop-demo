@@ -1,18 +1,18 @@
 /* TerpCop design tokens. Use these variables; do not hard-code colors. */
 :root {
   /* Color */
-  --color-bg: #ffffff; /* paper */
+  --color-bg: #faf9f6; /* warm paper */
   --color-surface: #ffffff; /* cards, panels */
-  --color-surface-muted: #f3f3f3; /* placeholders, subtle fills */
-  --color-text: #111111; /* ink */
+  --color-surface-muted: #f1efe9; /* placeholders, subtle fills */
+  --color-text: #1c1b19; /* ink */
   --color-text-muted: #555555; /* 7.5:1 on white */
-  --color-border: #e2e2e2;
+  --color-border: #e4e1db;
   --color-border-strong: #c4c4c4; /* decorative only */
   /* Form control edges: 4.5:1 on white (WCAG 1.4.11). */
   --color-border-input: #767676;
 
-  /* Maryland red: primary actions only. White text on it is 4.8:1. */
-  --color-primary: #e21833;
+  /* Maryland red for primary actions. */
+  --color-primary: #ce1431;
   --color-primary-hover: #c3142c;
   --color-primary-pressed: #a3101f;
   --color-on-primary: #ffffff;
@@ -43,14 +43,12 @@
   --space-8: 4rem;
 
   /* Radii */
-  --radius-sm: 2px;
-  --radius-md: 2px;
-  --radius-lg: 2px;
-  --radius-pill: 2px; /* squared tags and buttons */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 10px;
 
   /* Type */
-  /* Barlow (self-hosted): a DIN-style grotesk in the spirit of NVIDIA Sans,
-     which is proprietary. One family everywhere; bold for headings. */
   --font-sans: 'Barlow', 'DIN Alternate', 'Arial Narrow', Arial, sans-serif;
   --font-mono: var(--font-sans);
   --font-size-xs: 0.8125rem;
@@ -70,8 +68,8 @@
   --shadow-md: 0 2px 0 rgba(17, 17, 17, 0.08);
 
   /* Layout */
-  --content-max: 1120px;
-  --topbar-height: 60px;
+  --content-max: 1280px;
+  --topbar-height: 78px;
   --touch-target: 44px;
 
   /* Motion */

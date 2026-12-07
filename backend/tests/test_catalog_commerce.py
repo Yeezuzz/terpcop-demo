@@ -138,6 +138,7 @@ def test_publish_identity_lookup_and_frozen_terms(catalog):
     result = client.post("/listings", json=body, headers=headers(seller))
     assert result.status_code == 201, result.text
     listing = result.json()
+    assert listing["photos"] == []
     assert listing["seller_id"] == seller_id
     assert listing["price_cents"] == 1000
     assert listing["status"] == "Available"
@@ -351,3 +352,118 @@ def test_legacy_offers_cannot_write_to_linked_listings(catalog):
             )
     finally:
         role.dispose()
+
+
+def test_ordered_gallery_and_retry(catalog, monkeypatch):
+    import io
+
+    import httpx
+    from PIL import Image
+
+    import listing_photos
+
+    client, admin, seller, other, unlinked, _ = catalog
+    body = draft()
+    draft_id = str(uuid4())
+    objects = {}
+    uploads = []
+    fail_second = True
+    timeout = True
+
+    def storage_request(request):
+        path = request.url.path
+        if request.method == "DELETE":
+            for name in json.loads(request.content)["prefixes"]:
+                objects.pop(path + "/" + name, None)
+        else:
+            uploads.append(path)
+            if timeout:
+                objects[path] = request.content
+                raise httpx.ReadTimeout("Lost upload response")
+            if fail_second and path.endswith("/1.jpg"):
+                return httpx.Response(503)
+            objects[path] = request.content
+        return httpx.Response(200)
+
+    monkeypatch.setenv("SUPABASE_URL", "https://storage.example")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "test-only")
+    monkeypatch.setattr(
+        listing_photos,
+        "storage",
+        lambda: httpx.AsyncClient(
+            base_url="https://storage.example/storage/v1/object/",
+            transport=httpx.MockTransport(storage_request),
+        ),
+    )
+
+    def jpeg(color):
+        data = io.BytesIO()
+        Image.new("RGB", (64, 64), color).save(data, "JPEG")
+        return data.getvalue()
+
+    pair = (jpeg("red"), jpeg("blue"))
+
+    def send(user=seller, images=pair):
+        return client.post(
+            "/listings/with-photos",
+            data={"draft_id": draft_id, "listing": json.dumps(body)},
+            files=[
+                ("photos", ("untrusted.jpg", data, "image/jpeg")) for data in images
+            ],
+            headers=headers(user) if user else {},
+        )
+
+    assert send(None).status_code == 401
+    assert send(unlinked).status_code == 403
+    assert send(images=[jpeg("red"), b"bad"]).status_code == 422
+    assert send(images=[b"x" * (256 * 1024 + 1)]).status_code == 413
+    assert send(images=[jpeg("red")] * 11).status_code == 422
+    assert not uploads
+    assert send().status_code == 503
+    timeout = False
+    # Simulate recovery after a timeout with a potentially late Storage write.
+    with admin.begin() as conn:
+        conn.execute(
+            text("""UPDATE commerce.photo_batches SET created_at=now()-interval '6 minutes'
+          WHERE seller_id=:id AND draft_id IS NULL"""),
+            {"id": seller},
+        )
+
+    async def recover():
+        async with listing_photos.AsyncSession(get_engine()) as session:
+            await listing_photos.remove_pending(session)
+
+    client.portal.call(recover)
+    assert not objects
+    assert send().status_code == 503
+    assert not objects
+    fail_second = False
+    deadline = body["auction_deadline"]
+    body["auction_deadline"] = (datetime.now(UTC) - timedelta(minutes=2)).isoformat()
+    assert send().status_code == 422
+    assert not objects
+    body["auction_deadline"] = deadline
+    response = send()
+    assert response.status_code == 201, response.text
+    row = response.json()
+    assert len(objects) == len(row["photos"]) == 2
+    for index, url in enumerate(row["photos"]):
+        assert url.endswith(f"/{index}.jpg")
+        path = url.removeprefix("https://storage.example").replace("/public/", "/")
+        pixel = Image.open(io.BytesIO(objects[path])).getpixel((0, 0))
+        assert pixel[index * 2] > 240
+    assert send().json() == row
+    assert len(uploads) == 7
+    assert client.get(f"/listings/{row['id']}").json() == row
+    assert client.get("/listings", params={"q": body["title"]}).json() == [row]
+    assert send(other).json()["id"] != row["id"]
+    with admin.connect() as conn:
+        assert (
+            conn.scalar(
+                text(
+                    "SELECT count(*) FROM commerce.photo_batches WHERE draft_id=:id AND listing_id IS NULL"
+                ),
+                {"id": draft_id},
+            )
+            == 0
+        )

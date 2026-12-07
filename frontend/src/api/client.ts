@@ -83,8 +83,8 @@ export function getPriceSuggestion(params: PriceSuggestionParams): Promise<Price
 }
 
 // POST /api/listings
-export function publishListing(input: PublishListingInput): Promise<Listing> {
-  return isLiveDemo ? live.publishListing(input) : mock.publishListing(input, getCurrentUserId());
+export function publishListing(input: PublishListingInput, draftId: string): Promise<Listing> {
+  return isLiveDemo ? live.publishListing(input, draftId) : mock.publishListing(input, getCurrentUserId());
 }
 
 // POST /api/listings/{listingId}/claim

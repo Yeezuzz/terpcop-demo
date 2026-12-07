@@ -1,0 +1,44 @@
+import { expect, test } from 'bun:test';
+import { createSeed } from '../src/api/seed';
+import { browseListings } from '../src/browse';
+import { groupForSlug } from '../src/categories';
+import type { ListingSummary } from '../src/types';
+
+const now = Date.parse('2026-12-07T15:00:00Z');
+const base = createSeed(new Date(now)).listings[0];
+
+function lot(minutes: number): ListingSummary {
+  return {
+    listing: { ...base, status: 'active', mode: 'auction', price: 12, category: 'Mobile Phones' },
+    auction: { listingId: base.id, deadline: new Date(now + minutes * 60000).toISOString(),
+      closed: false, currentHighBid: null, startingPrice: 12, leaderId: null },
+  };
+}
+
+test('only available, open auctions in the next hour qualify, soonest first', () => {
+  const closed = lot(8);
+  closed.auction!.closed = true;
+  const sold = lot(10);
+  sold.listing.status = 'ended';
+  const early = lot(4);
+  const boundary = lot(60);
+  const rows = [boundary, early, lot(0), closed, sold, lot(62)];
+  const result = browseListings(rows, null, '', now);
+  expect(result.ending).toEqual([early, boundary]);
+  expect(result.nextChange).toBe(now + 120000);
+  expect(result.items).toHaveLength(5);
+  expect(browseListings(rows, null, '', now + 63 * 60000).ending).toEqual([]);
+});
+
+test('price ordering, category changes and filters keep the source intact', () => {
+  const item = lot(20);
+  const free: ListingSummary = {
+    listing: { ...base, category: 'Household', mode: 'free', status: 'active', price: null },
+    auction: null,
+  };
+  const rows = [item, free];
+  expect(browseListings(rows, null, 'low', now).items).toEqual([free, item]);
+  expect(browseListings(rows, groupForSlug('home-and-garden'), '', now).items).toEqual([free]);
+  expect(browseListings(rows, groupForSlug('electronics'), '', now).items).toEqual([item]);
+  expect(rows).toEqual([item, free]);
+});

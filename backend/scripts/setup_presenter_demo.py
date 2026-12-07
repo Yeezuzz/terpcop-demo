@@ -19,7 +19,9 @@ from sqlalchemy.engine import make_url
 
 ROOT = Path(__file__).resolve().parents[2]
 STACK = ROOT / ".tools" / "presenter-supabase"
-EXCLUDED_SERVICES = "studio,mailpit,storage-api,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta"
+EXCLUDED_SERVICES = (
+    "studio,mailpit,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta"
+)
 
 
 def supabase(cli, *args):
@@ -98,6 +100,21 @@ def provision(admin_url, auth_url, public_key, password, versions):
     return admin_url.set(username="marketplace_api", password=role_password), accounts
 
 
+def create_photo_bucket(auth_url, storage_key):
+    httpx.post(
+        f"{auth_url}/storage/v1/bucket",
+        headers={"apikey": storage_key, "Authorization": f"Bearer {storage_key}"},
+        json={
+            "id": "listing-photos",
+            "name": "listing-photos",
+            "public": True,
+            "allowed_mime_types": ["image/jpeg"],
+            "file_size_limit": 524288,
+        },
+        timeout=15,
+    ).raise_for_status()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -150,6 +167,8 @@ def main():
     ):
         raise SystemExit("Refusing credentials outside the local presenter stack.")
     app_url, accounts = provision(admin_url, auth_url, public_key, password, versions)
+    storage_key = config["SERVICE_ROLE_KEY"]
+    create_photo_bucket(auth_url, storage_key)
     write_env(
         backend_env.with_name(".env.example"),
         backend_env,
@@ -157,6 +176,7 @@ def main():
             "DATABASE_URL": app_url.render_as_string(hide_password=False),
             "SUPABASE_URL": auth_url,
             "SUPABASE_PUBLISHABLE_KEY": public_key,
+            "SUPABASE_SECRET_KEY": storage_key,
             "DEMO_PAYMENT_ENABLED": "true",
         },
     )

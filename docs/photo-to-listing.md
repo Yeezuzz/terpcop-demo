@@ -19,7 +19,7 @@ Run FastAPI and Vite as described in the [hosted demo guide](hosted-demo.md), or
 2. Enter known wear, select the actual condition, and check the confirmation box. Choose **Generate listing**. A single cover photo is enough. Review the **Gemini draft**, item details, and the separate **Condition and wear** section. Add or correct any information the photo could not establish.
 3. Confirm the model and capacity if you can read them from the item. For the no-cost demo, enter a manual asking price. When using a project that supports grounded pricing, open a cited product or listing page to confirm the matching variant, condition, and price.
 4. When a grounded estimate is available, **Use price** copies it to the editable fixed asking price. An auction keeps its seller-set starting bid. **Refresh pricing** checks only the price and keeps draft edits.
-5. Set a public campus pickup window, review and publish through the normal Sell flow. The published listing uses the existing generic image. Publish dedicated rehearsal data only on an authorized project.
+5. Set a public campus pickup window, review and publish through the normal Sell flow. Publishing saves the ordered gallery to [Supabase Storage](hosted-demo.md#published-photos--required-before-starting-this-version). The first image is the cover. Publish dedicated rehearsal data only on an authorized project.
 
 If the image or provider fails, the seller can retry, enter details manually, or select **Use saved example**. The example is labeled and existing edits are kept until the seller confirms replacement. Common phone images the browser can decode are accepted through the existing picker. If a device cannot decode its camera format, choose a JPEG, PNG, or WebP copy.
 

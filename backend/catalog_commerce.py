@@ -1,6 +1,7 @@
 """Join Jason's catalog IDs and seller profiles to the commerce transaction model."""
 
 import json
+import os
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -11,11 +12,31 @@ from sqlalchemy import text
 from commerce import fail
 
 LISTING_SELECT = """
-    SELECT l.*, c.classification, c.sale_mode, c.price_cents, a.deadline AS auction_deadline
+    SELECT l.*, p.id AS photo_batch, p.photo_count, c.classification, c.sale_mode, c.price_cents, a.deadline AS auction_deadline
     FROM public."Listings" AS l
+    LEFT JOIN commerce.photo_batches AS p ON p.listing_id = l.id
     LEFT JOIN commerce.listings AS c ON c.id = l.commerce_listing_id
     LEFT JOIN commerce.auctions AS a ON a.listing_id = c.id
 """
+
+
+PHOTO_BUCKET = "listing-photos"
+
+
+def photo_paths(batch, count):
+    return [f"{batch}/{index}.jpg" for index in range(count)]
+
+
+def catalog_row(row):
+    result = dict(row)
+    batch = result.pop("photo_batch")
+    count = result.pop("photo_count")
+    base = os.getenv("SUPABASE_URL", "").rstrip("/")
+    result["photos"] = [
+        f"{base}/storage/v1/object/public/{PHOTO_BUCKET}/{path}"
+        for path in photo_paths(batch, count or 0)
+    ]
+    return result
 
 
 class ListingCreate(BaseModel):
@@ -124,7 +145,7 @@ async def catalog_listing(session, listing_id):
     )
     if row is None:
         fail(404, "Listing not found")
-    return dict(row)
+    return catalog_row(row)
 
 
 async def edit_listing(session, listing_id, updates, auth_user_id):

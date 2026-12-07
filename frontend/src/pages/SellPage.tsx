@@ -64,6 +64,7 @@ export default function SellPage() {
 
   const [phase, setPhase] = useState<Phase>('photo');
   const gallery = useListingPhotos();
+  const [draftId] = useState(() => crypto.randomUUID());
   const { preparing } = gallery;
   const cover = gallery.ready[0];
   const [confirmRedraft, setConfirmRedraft] = useState<'generate' | 'saved' | null>(null);
@@ -315,7 +316,7 @@ export default function SellPage() {
     setPublishing(true);
     setFormError(null);
     try {
-      const listing = await publishListing(toPublishInput(values, priceText, gallery.ready.map((photo) => photo.url)));
+      const listing = await publishListing(toPublishInput(values, priceText, gallery.ready.map((photo) => photo.url)), draftId);
       setPublishedListing(listing);
       setPublishing(false);
       requestAnimationFrame(() => document.getElementById('sell-success')?.focus());
@@ -358,6 +359,8 @@ export default function SellPage() {
     <div className="container sell-workspace">
       <PageHeader
         title="Sell an item"
+        description={phase === 'photo' ? 'Start with a photo. Generate a draft or enter the details yourself.' : 'Review your details, set a price and choose a campus pickup spot.'}
+        actions={cover && <a href="#sell-preview-title" className="preview-link">Go to preview ↓</a>}
       />
 
       <form className="sell-flow" noValidate onSubmit={handleSubmit} aria-busy={busy || undefined}>
