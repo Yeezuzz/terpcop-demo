@@ -11,11 +11,13 @@ import { getCurrentUserId } from '../session';
 import type {
   AuctionState,
   Drop,
+  DraftFacts,
   Listing,
   ListingDetails,
   ListingDraft,
   ListingSummary,
   ListListingsParams,
+  LivePriceInput,
   Pickup,
   PickupDetails,
   PriceSuggestion,
@@ -49,14 +51,29 @@ export function getListing(listingId: string): Promise<ListingDetails> {
   return isLiveDemo ? live.getListing(listingId) : mock.getListing(listingId, getCurrentUserId());
 }
 
-// Live publishing uses the saved example until photo analysis is connected.
-export async function draftFromPhoto(file: File): Promise<ListingDraft> {
-  if (isLiveDemo) return mock.savedDraft();
+export function getSavedDraft(): ListingDraft {
+  return mock.savedDraft();
+}
+
+export async function draftFromPhoto(file: File, preview: string, facts: DraftFacts, signal: AbortSignal): Promise<ListingDraft> {
+  if (isLiveDemo) {
+    // Preserve fine text on labels when the original is uploadable. Use the
+    // prepared JPEG for other formats the browser knows how to decode.
+    const supported = ['image/jpeg', 'image/png', 'image/webp'].includes(file.type);
+    const photo = supported && file.size <= 4 * 1024 * 1024
+      ? file
+      : await (await fetch(preview, { signal })).blob();
+    return live.draftFromPhoto(photo, facts, signal);
+  }
   try {
     return await mock.draftFromPhoto(file.name);
   } catch {
     return mock.savedDraft();
   }
+}
+
+export function getCurrentPrices(item: LivePriceInput, signal: AbortSignal) {
+  return live.getCurrentPrices(item, signal);
 }
 
 // GET /api/price-suggestions?category=&dropId=&size=

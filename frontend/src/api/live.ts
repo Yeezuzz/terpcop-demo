@@ -3,7 +3,7 @@ import {
   ApiError, CATEGORIES, CONDITIONS,
   type ApiErrorCode, type Auction, type AuctionState, type Listing, type ListingDetails,
   type ListingSummary, type ListListingsParams, type Pickup, type PickupDetails,
-  type PublishListingInput,
+  type DraftFacts, type ListingDraft, type LivePriceInput, type LivePriceQuote, type PublishListingInput,
 } from '../types';
 
 interface CatalogRow {
@@ -54,18 +54,20 @@ const fieldNames: Record<string, string> = {
   pickup_end: 'pickupWindowEnd',
 };
 
-async function request<T>(path: string, method = 'GET', body?: object): Promise<T> {
+async function request<T>(path: string, method = 'GET', body?: object, signal?: AbortSignal): Promise<T> {
   const token = getAccessToken();
+  const multipart = body instanceof FormData;
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
       method,
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(body && !multipart ? { 'Content-Type': 'application/json' } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      body: multipart ? body : body ? JSON.stringify(body) : undefined,
       cache: 'no-store',
+      signal,
     });
   } catch {
     throw new ApiError('UNAVAILABLE', 'Could not reach the live backend.');
@@ -97,6 +99,17 @@ async function request<T>(path: string, method = 'GET', body?: object): Promise<
     401: 'AUTH_REQUIRED', 403: 'FORBIDDEN', 404: 'NOT_FOUND', 422: 'VALIDATION_ERROR',
   };
   throw new ApiError(specific[message] ?? status[response.status] ?? 'UNAVAILABLE', message);
+}
+
+export async function draftFromPhoto(file: Blob, facts: DraftFacts, signal: AbortSignal): Promise<ListingDraft> {
+  const form = new FormData();
+  form.append('photo', file, 'cover');
+  form.append('facts', JSON.stringify(facts));
+  return request<ListingDraft>('/drafts', 'POST', form, signal);
+}
+
+export function getCurrentPrices(item: LivePriceInput, signal: AbortSignal): Promise<LivePriceQuote> {
+  return request<LivePriceQuote>('/price-suggestions', 'POST', item, signal);
 }
 
 function catalogId(value: CatalogRow['id']): string {

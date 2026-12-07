@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   draftFromPhoto,
+  getCurrentPrices,
   getPriceSuggestion,
+  getSavedDraft,
   listDrops,
   listListings,
   publishListing,
@@ -14,6 +16,7 @@ import PageHeader from '../components/PageHeader';
 import { isLiveDemo } from '../api/mode';
 import DetailsFields from '../components/sell/DetailsFields';
 import ListingPreview from '../components/sell/ListingPreview';
+import LivePricing from '../components/sell/LivePricing';
 import { useListingPhotos } from '../components/sell/useListingPhotos';
 import PhotoPicker from '../components/sell/PhotoPicker';
 import PickupFields from '../components/sell/PickupFields';
@@ -22,22 +25,39 @@ import ReviewPanel from '../components/sell/ReviewPanel';
 import SellStep from '../components/sell/SellStep';
 import {
   applyDraft,
+  DRAFT_FACT_FIELDS,
   focusFirstInvalid,
   initialValues,
   toPublishInput,
   sizeRequired,
   validate,
+  withoutDraftFacts,
+  type DraftFactField,
   type FieldErrors,
   type FieldName,
   type SellFormValues,
 } from '../components/sell/sellForm';
 import '../components/sell/sell.css';
 import { useCurrentUser } from '../session';
-import { ApiError, type Drop, type Listing, type PriceSuggestionParams } from '../types';
+import {
+  ApiError, type Drop, type Listing, type LivePriceInput, type LivePriceQuote, type PriceSuggestionParams,
+} from '../types';
 
 type Phase = 'photo' | 'editing';
 
 const TOTAL_STEPS = 5;
+
+function priceInput(values: SellFormValues, identity: string, conditionConfirmed: boolean): LivePriceInput | null {
+  if (!identity.trim() || !conditionConfirmed || !values.damage.trim() || !values.category || !values.title.trim()) return null;
+  return {
+    identity, title: values.title, category: values.category, condition: values.condition,
+    wear: values.damage, brand: values.brand, size: values.size,
+  };
+}
+
+function quoteKey(input: LivePriceInput, values: SellFormValues, coverId?: string) {
+  return JSON.stringify([input, values.color, values.description, coverId]);
+}
 
 export default function SellPage() {
   const user = useCurrentUser();
@@ -46,7 +66,7 @@ export default function SellPage() {
   const gallery = useListingPhotos();
   const { preparing } = gallery;
   const cover = gallery.ready[0];
-  const [confirmRedraft, setConfirmRedraft] = useState(false);
+  const [confirmRedraft, setConfirmRedraft] = useState<'generate' | 'saved' | null>(null);
   const [drafting, setDrafting] = useState(false);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [publishedListing, setPublishedListing] = useState<Listing | null>(null);
@@ -54,6 +74,12 @@ export default function SellPage() {
   const [suggestedDropId, setSuggestedDropId] = useState<string | null>(null);
   const [draftSizeMissing, setDraftSizeMissing] = useState(false);
   const [draftVersion, setDraftVersion] = useState(0);
+  const [conditionConfirmed, setConditionConfirmed] = useState(false);
+  const [visibleWear, setVisibleWear] = useState<string | undefined>();
+  const [questions, setQuestions] = useState<string[]>([]);
+  const [identity, setIdentity] = useState('');
+  const [liveQuote, setLiveQuote] = useState<{ key: string; data?: LivePriceQuote; error?: string } | null>(null);
+  const [checkingPrices, setCheckingPrices] = useState<string | null>(null);
 
   const [values, setValues] = useState<SellFormValues>(initialValues);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -62,8 +88,15 @@ export default function SellPage() {
   const [publishing, setPublishing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const draftRequest = useRef(0);
+  const draftedFacts = useRef(new Set<DraftFactField>());
+  const draftRequest = useRef<AbortController | null>(null);
+  const priceRequest = useRef<AbortController | null>(null);
   const detailsHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => () => {
+    draftRequest.current?.abort();
+    priceRequest.current?.abort();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -142,6 +175,9 @@ export default function SellPage() {
   }
 
   function updateValues(patch: Partial<SellFormValues>) {
+    for (const field of DRAFT_FACT_FIELDS) {
+      if (patch[field] !== undefined) draftedFacts.current.delete(field);
+    }
     setValues((current) => {
       const next = { ...current, ...patch };
       if (patch.category && !sizeRequired(patch.category)) next.size = '';
@@ -168,12 +204,49 @@ export default function SellPage() {
     updateValues({ price: String(suggestedAmount), priceTouched: false });
   }
 
+  const quoteInput = priceInput(values, identity, conditionConfirmed);
+  const currentQuoteKey = quoteInput ? quoteKey(quoteInput, values, cover?.id) : null;
+  const quote = liveQuote?.key === currentQuoteKey ? liveQuote : null;
+
+  async function refreshCurrentPrices(input: LivePriceInput, key: string) {
+    priceRequest.current?.abort();
+    const request = new AbortController();
+    priceRequest.current = request;
+    setCheckingPrices(key);
+    setLiveQuote(null);
+    try {
+      const data = await getCurrentPrices(input, request.signal);
+      if (!request.signal.aborted) setLiveQuote({ key, data });
+    } catch (error) {
+      if (!request.signal.aborted) setLiveQuote({
+        key, error: error instanceof Error ? error.message : 'Could not check current prices. Try again.',
+      });
+    } finally {
+      if (priceRequest.current === request && !request.signal.aborted) setCheckingPrices(null);
+    }
+  }
+
+  function coverWillChange() {
+    const priorDraftFacts = draftedFacts.current;
+    draftedFacts.current = new Set();
+    setValues((current) => withoutDraftFacts(current, priorDraftFacts));
+    setIdentity('');
+    draftRequest.current?.abort();
+    priceRequest.current?.abort();
+    setDrafting(false);
+    setCheckingPrices(null);
+    setConfirmRedraft(null);
+    setDraftError(null);
+    setQuestions([]);
+    setVisibleWear(undefined);
+  }
+
   // ---- photo and draft ----
-  async function startDraft() {
+  async function startDraft(choice: 'generate' | 'saved') {
     if (!cover || drafting || preparing) return;
     const found = validate(values, priceText);
     const factErrors: FieldErrors = {
-      damage: found.damage,
+      damage: !isLiveDemo ? found.damage : undefined,
       yearsOwned: found.yearsOwned,
       originalPrice: found.originalPrice,
     };
@@ -182,25 +255,39 @@ export default function SellPage() {
       requestAnimationFrame(() => focusFirstInvalid(factErrors));
       return;
     }
-    const request = ++draftRequest.current;
+    const request = new AbortController();
+    draftRequest.current = request;
     setDrafting(true);
     setDraftError(null);
-    setConfirmRedraft(false);
+    setConfirmRedraft(null);
     try {
-      const draft = await draftFromPhoto(cover.file);
-      if (request !== draftRequest.current) return;
-      setValues((current) => applyDraft(current, draft));
+      const sellerValues = withoutDraftFacts(values, draftedFacts.current);
+      const draft = choice === 'saved' ? getSavedDraft() : await draftFromPhoto(cover.file, cover.url, {
+        condition: conditionConfirmed ? values.condition : null,
+        wear: values.damage, brand: sellerValues.brand, color: sellerValues.color, size: sellerValues.size,
+        yearsOwned: values.yearsOwned, originalPrice: values.originalPrice,
+      }, request.signal);
+      if (request.signal.aborted) return;
+      const next = applyDraft(sellerValues, draft);
+      draftedFacts.current = new Set(DRAFT_FACT_FIELDS.filter((field) => !sellerValues[field] && next[field]));
+      setValues(next);
       setDraftSource(draft.source);
+      const exactItem = draft.pricingIdentity ?? '';
+      setIdentity(exactItem);
+      setVisibleWear(draft.visibleWear);
+      setQuestions(draft.questions ?? []);
       setSuggestedDropId(draft.suggestedDropId);
       setDraftSizeMissing(draft.size === null);
       setErrors({});
       setFormError(null);
       setPhase('editing');
       setDraftVersion((version) => version + 1);
+      const input = priceInput(next, exactItem, conditionConfirmed);
+      if (isLiveDemo && input) void refreshCurrentPrices(input, quoteKey(input, next, cover.id));
     } catch (error) {
-      setDraftError(error instanceof Error ? error.message : 'Could not generate a draft. Try again or enter the details yourself.');
+      if (!request.signal.aborted) setDraftError(error instanceof Error ? error.message : 'Could not generate a draft. Try again or enter the details yourself.');
     } finally {
-      setDrafting(false);
+      if (draftRequest.current === request && !request.signal.aborted) setDrafting(false);
     }
   }
 
@@ -274,40 +361,60 @@ export default function SellPage() {
       />
 
       <form className="sell-flow" noValidate onSubmit={handleSubmit} aria-busy={busy || undefined}>
-        <fieldset className="sell-flow__fieldset" disabled={drafting || publishing}>
+        <fieldset className="sell-flow__fieldset" disabled={publishing}>
           <legend className="visually-hidden">Create a seller listing</legend>
           <SellStep
             step={1}
             total={TOTAL_STEPS}
             title="Photos and item details"
           >
-            <PhotoPicker gallery={gallery} error={errors.photos} disabled={drafting || publishing} onAdd={(files) => {
+            <PhotoPicker gallery={{
+              ...gallery,
+              remove(id) {
+                if (id === cover?.id) coverWillChange();
+                gallery.remove(id);
+              },
+              move(id, target) {
+                if (id !== target && (id === cover?.id || target === cover?.id)) coverWillChange();
+                gallery.move(id, target);
+              },
+            }} error={errors.photos} disabled={publishing} onAdd={(files) => {
               gallery.add(files);
               clearErrors(['photos']);
-              setConfirmRedraft(false);
+              setConfirmRedraft(null);
               setDraftError(null);
             }} />
-            <ItemFactsFields values={values} errors={errors} onChange={updateValues} />
+            <fieldset className="sell-flow__fieldset" disabled={drafting}>
+              <legend className="visually-hidden">Item facts</legend>
+              <ItemFactsFields values={values} errors={errors} onChange={updateValues}
+                conditionConfirmed={conditionConfirmed} onConditionConfirmed={isLiveDemo ? setConditionConfirmed : undefined}
+                visibleWear={visibleWear} onVisibleWear={visibleWear !== undefined ? setVisibleWear : undefined} />
+            </fieldset>
             <p className="field-hint">
-              Generate listing loads an editable example. Photo analysis is still in development.
+              {isLiveDemo ? 'Generate listing sends only the cover and item facts to Gemini for an editable draft.'
+                : 'Generate listing uses the mock draft.'}
             </p>
             <div className="sell-draft-actions">
-              <Button variant="secondary" disabled={!cover || preparing} onClick={() => {
-                if (phase === 'editing') setConfirmRedraft(true);
-                else void startDraft();
+              <Button variant="secondary" disabled={!cover || busy} onClick={() => {
+                if (phase === 'editing') setConfirmRedraft('generate');
+                else void startDraft('generate');
               }}>Generate listing</Button>
+              {isLiveDemo && <Button variant="secondary" disabled={!cover || busy} onClick={() => {
+                if (phase === 'editing') setConfirmRedraft('saved');
+                else void startDraft('saved');
+              }}>Use saved example</Button>}
               {phase === 'photo' && (
-                <Button variant="secondary" disabled={!cover || preparing} onClick={startManualEntry}>
+                <Button variant="secondary" disabled={!cover || busy} onClick={startManualEntry}>
                   Enter details myself
                 </Button>
               )}
             </div>
             {confirmRedraft && (
               <div className="sell-notice sell-status" role="group" aria-label="Replace listing draft">
-                <p>Generating again replaces your title, description, category, size, and event choice. Your item facts, price, and pickup choices are kept.</p>
+                <p>This replaces the title, description, category, and suggested item details. Your price and pickup choices stay.</p>
                 <div className="sell-draft-actions">
-                  <Button variant="secondary" onClick={() => void startDraft()}>Replace draft</Button>
-                  <Button variant="secondary" onClick={() => setConfirmRedraft(false)}>Keep my edits</Button>
+                  <Button variant="secondary" disabled={busy} onClick={() => void startDraft(confirmRedraft)}>Replace draft</Button>
+                  <Button variant="secondary" onClick={() => setConfirmRedraft(null)}>Keep my edits</Button>
                 </div>
               </div>
             )}
@@ -334,7 +441,8 @@ export default function SellPage() {
           </SellStep>
 
           {phase === 'editing' && (
-            <>
+            <fieldset className="sell-flow__fieldset" disabled={drafting}>
+              <legend className="visually-hidden">Edit listing</legend>
               <SellStep
                 step={2}
                 total={TOTAL_STEPS}
@@ -350,6 +458,7 @@ export default function SellPage() {
                   draftSizeMissing={draftSizeMissing}
                   onChange={updateValues}
                 />
+                {questions.length > 0 && <ul>{questions.map((question, index) => <li key={index}>{question}</li>)}</ul>}
               </SellStep>
 
               <SellStep step={3} total={TOTAL_STEPS} title="Choose how to sell">
@@ -364,13 +473,20 @@ export default function SellPage() {
                   onPriceInput={handlePriceInput}
                   onUseSuggested={handleUseSuggested}
                 />
+                {isLiveDemo && <LivePricing identity={identity} onIdentity={setIdentity}
+                  ready={quoteInput !== null} busy={checkingPrices !== null && checkingPrices === currentQuoteKey}
+                  stale={liveQuote !== null && quote === null} quote={quote?.data ?? null} error={quote?.error ?? null}
+                  fixedPrice={values.mode === 'fixed'} onUse={(amount) => handlePriceInput(String(amount))}
+                  onRefresh={() => {
+                    if (quoteInput && currentQuoteKey) void refreshCurrentPrices(quoteInput, currentQuoteKey);
+                  }} />}
               </SellStep>
 
               <SellStep step={4} total={TOTAL_STEPS} title="Set pickup">
                 <PickupFields values={values} errors={errors} onChange={updateValues} />
               </SellStep>
 
-            </>
+            </fieldset>
           )}
         </fieldset>
         <ListingPreview values={values} priceText={priceText} gallery={gallery} />

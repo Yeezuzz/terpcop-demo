@@ -1,15 +1,15 @@
 import { Link } from 'react-router-dom';
-import EmptyState from '../components/EmptyState';
+import PageHeader from '../components/PageHeader';
 import { buttonClassName } from '../components/buttonStyles';
 
 export default function NotFoundPage() {
   return (
-    <div className="container" style={{ paddingTop: 'var(--space-6)' }}>
-      <h1 className="visually-hidden">Page not found</h1>
-      <EmptyState
-        title="We couldn't find that page"
-        body="The link may be old, or the item may have been removed."
-        action={
+    <div className="container">
+      <PageHeader
+        eyebrow="Error 404"
+        title="Page not found"
+        description="The link may be old, or the item may have been removed."
+        actions={
           <Link to="/" className={buttonClassName('secondary')}>
             Back to home
           </Link>

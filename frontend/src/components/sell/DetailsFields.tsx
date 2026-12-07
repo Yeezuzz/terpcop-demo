@@ -38,8 +38,8 @@ export default function DetailsFields({
         </p>
       ) : draftSource === 'live' ? (
         <p className="sell-notice" role="status">
-          <strong>Demo draft</strong>
-          <span>This example uses the cover filename. Check the details against your item.</span>
+          <strong>{isLiveDemo ? 'Gemini draft' : 'Demo draft'}</strong>
+          <span>{isLiveDemo ? 'Review the details against your item before publishing.' : 'This example uses the cover filename. Check the details against your item.'}</span>
         </p>
       ) : null}
 

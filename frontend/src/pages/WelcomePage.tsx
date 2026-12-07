@@ -141,7 +141,7 @@ export default function WelcomePage() {
                   <StepIcon>{step.icon}</StepIcon>
                 </span>
                 <span className="welcome-step__number" aria-hidden="true">
-                  {index + 1}
+                  {String(index + 1).padStart(2, '0')}
                 </span>
                 <h3 className="welcome-step__title">{step.title}</h3>
                 <p className="welcome-step__body">{step.body}</p>

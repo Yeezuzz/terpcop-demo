@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ChangeEvent } from 'react';
 import { PHOTO_LIMIT, type useListingPhotos } from './useListingPhotos';
 import { describedBy, errorId, fieldId } from './sellForm';
 
@@ -15,6 +15,12 @@ export default function PhotoPicker({ gallery, error, disabled, onAdd }: PhotoPi
   const selected = ready[selectedIndex];
   const position = photos.findIndex((photo) => photo.id === selected?.id);
   const message = gallery.error || error;
+
+  function addSelection(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    if (files.length) onAdd(files);
+  }
 
   return (
     <div className="sell-photo">
@@ -48,11 +54,7 @@ export default function PhotoPicker({ gallery, error, disabled, onAdd }: PhotoPi
         <input id={fieldId('photos')} type="file" accept="image/*" multiple
           className="sell-photo__input visually-hidden"
           aria-invalid={!!message} aria-describedby={describedBy('photo-hint', message && errorId('photos'))}
-          onChange={(event) => {
-            const files = Array.from(event.target.files ?? []);
-            event.target.value = '';
-            if (files.length) onAdd(files);
-          }} />
+          onChange={addSelection} />
         <label htmlFor={fieldId('photos')} className="sell-add-photo"
           onDragOver={(event) => event.preventDefault()}
           onDrop={(event) => {
@@ -61,6 +63,10 @@ export default function PhotoPicker({ gallery, error, disabled, onAdd }: PhotoPi
           }}>
           <span aria-hidden="true">+</span>Add photo
         </label>
+        <input id="sell-camera" type="file" accept="image/*" capture="environment"
+          className="sell-photo__input visually-hidden"
+          onChange={addSelection} />
+        <label htmlFor="sell-camera" className="sell-add-photo">Take photo</label>
       </div>
       <p className="field-hint" id="photo-hint">The first photo is your cover. Add or drop up to 10 images.</p>
       {photos.length > 1 && selected && (
