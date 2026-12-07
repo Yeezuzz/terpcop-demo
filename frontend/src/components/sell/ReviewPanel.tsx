@@ -90,7 +90,7 @@ export default function ReviewPanel({
         <p className="field-label">Published description</p>
         <p className="sell-description">{listingDescription(values) || 'No description added.'}</p>
       </div>
-      {isLiveDemo && <p className="field-hint">Your published listing will use the generic image. Your photos stay in this browser.</p>}
+      {isLiveDemo && <p className="field-hint">Publishing makes these photos public. Check for personal information first.</p>}
       <p className="muted sell-review__seller">
         Listing as <strong>{sellerName}</strong>. No payment happens here; the buyer pays you
         in person at pickup.

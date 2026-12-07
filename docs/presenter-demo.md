@@ -1,6 +1,6 @@
 # TerpCop presenter checklist
 
-Wednesday, December 9, 2026 at 7:00 p.m. ET. Use branch `codex/terpcop-live-demo` and record `git rev-parse --short HEAD` on the presenting laptop. Keep the electronics photo and architecture slide on that laptop.
+Wednesday, December 9, 2026 at 7:00 p.m. ET. Use the reviewed photo-enabled checkout and record `git rev-parse --short HEAD` on the presenting laptop. Keep the electronics photo and architecture slide on that laptop.
 
 For the current **TerpCop DB** hosted setup, use the [hosted demo guide](hosted-demo.md). The steps below are for the previously verified disposable local rehearsal.
 
@@ -18,7 +18,7 @@ bun run lint
 bun run build
 ```
 
-The helper uses the committed `.env.example` placeholders and writes two ignored files. The restricted database login is only in `backend/.env`. The frontend has `VITE_DEMO_MODE=live`, the loopback Auth URL, and the public Auth key in `frontend/.env.local`. Keep the password you chose and the three generated emails available locally. For a later session, reuse the same config and accounts and restart the stack with `supabase start --workdir .tools/presenter-supabase` from the root. The setup helper is for an empty checkout.
+The helper uses the committed `.env.example` placeholders and writes two ignored files. The helper creates the public listing-photos bucket. The restricted database login and local Storage service key are only in `backend/.env`. The frontend has `VITE_DEMO_MODE=live`, the loopback Auth URL, and the public Auth key in `frontend/.env.local`. Keep the password you chose and the three generated emails available locally. For a later session, reuse the same config and accounts and restart the stack with `supabase start --workdir .tools/presenter-supabase` from the root. The setup helper is for an empty checkout.
 
 If the CLI is installed outside PATH, append `--supabase-cli <path-to-executable>` to the Python setup command. Ports 54321, 54322, 8000, and 5173 must be free before first setup.
 
@@ -32,8 +32,8 @@ With Supabase running, start FastAPI and Vite in separate clean terminals, in th
 ## Five minutes
 
 1. Before the pitch, sign in at `http://127.0.0.1:5173` from three independent Chrome profiles: seller, buyer A, buyer B. Use the generated emails and local password.
-2. **0:00–1:30** Open Sell, choose the local photo, and start from the labeled saved draft. Edit it to a $10 electronics auction with a one-minute deadline and campus pickup window. Publish. The catalog uses a generic image.
+2. **0:00–1:30** Open Sell, choose the local photo, and start from the labeled saved draft. Edit it to a $10 electronics auction with a one-minute deadline and campus pickup window. Publish. Check the cover photo on Home.
 3. **1:30–2:45** Both buyers open the item in browse. Set both bids to $10 and submit together. Show the accepted bid and the $11 minimum on the other view. After expiry, click **Finalize auction** and refresh the catalog detail to **Sold**.
 4. **2:45–5:00** Open **View pickup card** as seller and winner. Compare location and time. The losing buyer should have no pickup access. Use the local architecture slide and leave a little time for the fallback.
 
-Repeat with a new listing title and deadline using the same three profiles. If live setup fails, set `VITE_DEMO_MODE=mock` in `frontend/.env.local`, restart Vite, and say **“This is the mock fallback.”** Use **Reset demo data** before repeating the mock. The demo uses the saved draft, a generic image, and pickup cards. Live AI, persistent image storage, and browser checkout are outside this run. See [backend/HANDOFF.md](../backend/HANDOFF.md) for the API and verification details.
+Repeat with a new listing title and deadline using the same three profiles. If live setup fails, set `VITE_DEMO_MODE=mock` in `frontend/.env.local`, restart Vite, and say **“This is the mock fallback.”** Use **Reset demo data** before repeating the mock. The demo uses the saved draft, the selected photos, and pickup cards. Live AI and browser checkout are outside this run. See [backend/HANDOFF.md](../backend/HANDOFF.md) for the API and verification details.

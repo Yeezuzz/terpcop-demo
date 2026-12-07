@@ -64,6 +64,7 @@ export default function SellPage() {
 
   const [phase, setPhase] = useState<Phase>('photo');
   const gallery = useListingPhotos();
+  const [draftId] = useState(() => crypto.randomUUID());
   const { preparing } = gallery;
   const cover = gallery.ready[0];
   const [confirmRedraft, setConfirmRedraft] = useState<'generate' | 'saved' | null>(null);
@@ -315,7 +316,7 @@ export default function SellPage() {
     setPublishing(true);
     setFormError(null);
     try {
-      const listing = await publishListing(toPublishInput(values, priceText, gallery.ready.map((photo) => photo.url)));
+      const listing = await publishListing(toPublishInput(values, priceText, gallery.ready.map((photo) => photo.url)), draftId);
       setPublishedListing(listing);
       setPublishing(false);
       requestAnimationFrame(() => document.getElementById('sell-success')?.focus());
