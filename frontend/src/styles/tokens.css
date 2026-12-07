@@ -1,15 +1,15 @@
 /* TerpCop design tokens. Use these variables; do not hard-code colors. */
 :root {
   /* Color */
-  --color-bg: #fbf8f3; /* warm off-white page */
+  --color-bg: #ffffff; /* paper */
   --color-surface: #ffffff; /* cards, panels */
-  --color-surface-muted: #f3eee6; /* placeholders, subtle fills */
-  --color-text: #1a1a1a; /* near-black */
-  --color-text-muted: #5c5852; /* 6.7:1 on --color-bg, 7.1:1 on white */
-  --color-border: #e4ded4;
-  --color-border-strong: #c9c1b4; /* decorative only: 1.8:1 */
-  /* Form control edges: 3.8:1 on white, 3.6:1 on --color-bg (WCAG 1.4.11). */
-  --color-border-input: #8a8277;
+  --color-surface-muted: #f3f3f3; /* placeholders, subtle fills */
+  --color-text: #111111; /* ink */
+  --color-text-muted: #555555; /* 7.5:1 on white */
+  --color-border: #e2e2e2;
+  --color-border-strong: #c4c4c4; /* decorative only */
+  /* Form control edges: 4.5:1 on white (WCAG 1.4.11). */
+  --color-border-input: #767676;
 
   /* Maryland red: primary actions only. White text on it is 4.8:1. */
   --color-primary: #e21833;
@@ -23,14 +23,14 @@
   --color-success-bg: #e3f3e8;
   --color-warning: #8a5a00;
   --color-warning-bg: #fff1d1;
-  --color-neutral-pill-bg: #ece7df;
+  --color-neutral-pill-bg: #eeeeee;
 
   /* Placeholder photo fills (muted, never red). */
-  --placeholder-1: #e8e1d5;
-  --placeholder-2: #dfe5e0;
-  --placeholder-3: #e4e0ea;
-  --placeholder-4: #f0e4d6;
-  --placeholder-ink: #4a463f;
+  --placeholder-1: #ebebeb;
+  --placeholder-2: #e4e4e4;
+  --placeholder-3: #e9e9e9;
+  --placeholder-4: #f2ece0;
+  --placeholder-ink: #444444;
 
   /* Spacing (4px base) */
   --space-1: 0.25rem;
@@ -43,14 +43,16 @@
   --space-8: 4rem;
 
   /* Radii */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-pill: 999px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --radius-pill: 2px; /* squared tags and buttons */
 
   /* Type */
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
-    sans-serif;
+  /* Barlow (self-hosted): a DIN-style grotesk in the spirit of NVIDIA Sans,
+     which is proprietary. One family everywhere; bold for headings. */
+  --font-sans: 'Barlow', 'DIN Alternate', 'Arial Narrow', Arial, sans-serif;
+  --font-mono: var(--font-sans);
   --font-size-xs: 0.8125rem;
   --font-size-sm: 0.9375rem;
   --font-size-base: 1rem;
@@ -60,12 +62,12 @@
   --line-height-tight: 1.2;
   --line-height-body: 1.5;
   --font-weight-regular: 400;
-  --font-weight-medium: 550;
+  --font-weight-medium: 500;
   --font-weight-bold: 700;
 
   /* Elevation */
-  --shadow-sm: 0 1px 2px rgba(26, 26, 26, 0.06);
-  --shadow-md: 0 4px 14px rgba(26, 26, 26, 0.08);
+  --shadow-sm: 0 1px 0 rgba(17, 17, 17, 0.06);
+  --shadow-md: 0 2px 0 rgba(17, 17, 17, 0.08);
 
   /* Layout */
   --content-max: 1120px;
@@ -78,7 +80,7 @@
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
 
   /* Focus ring */
-  --focus-ring-color: #1a1a1a;
+  --focus-ring-color: #111111;
   --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--focus-ring-color);
 }
 

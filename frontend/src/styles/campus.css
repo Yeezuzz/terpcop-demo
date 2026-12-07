@@ -1,11 +1,8 @@
 /* Campus theme: near-black and white, with Maryland red as the lead accent
    and Maryland gold in small doses (the flag's colors, not black and gold).
-   Used on the homepage, Sell and My pickups. It is scoped to the header
-   modifier and the main-area modifier that App.tsx sets on those routes, so
-   listing detail, drops and sign-in keep the global warm-neutral theme and
-   the global tokens in tokens.css stay unchanged. */
-.top-bar--campus,
-.site-main--campus {
+   App.tsx sets the header and main-area modifiers on every route, so every
+   page shares one scheme. */
+:root {
   --home-ink: #111111;
   --home-paper: #ffffff;
   --home-accent: #ffd200;
@@ -16,8 +13,14 @@
   --home-red-hover: #c3142c;
   --home-red-text: #b5122a;
   --home-red-tint: #fdecee;
-  /* Soft red glow rising from the bottom of black bands. */
-  --home-band: radial-gradient(120% 140% at 50% 130%, rgba(226, 24, 51, 0.34), rgba(226, 24, 51, 0) 60%), #111111;
+  /* Black bands: a faint 32px engineering grid over ink, with a low red
+     glow along the bottom edge. */
+  --home-grid-line: rgba(255, 255, 255, 0.055);
+  --home-band:
+    linear-gradient(var(--home-grid-line) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, var(--home-grid-line) 1px, transparent 1px) 0 0 / 32px 32px,
+    radial-gradient(90% 70% at 50% 120%, rgba(226, 24, 51, 0.32), rgba(226, 24, 51, 0) 70%),
+    #111111;
   /* Short two-tone rule: red then gold, a nod to the Maryland flag. */
   --home-rule: linear-gradient(90deg, var(--home-red) 0 55%, var(--home-accent) 55% 100%);
   --home-muted: #5a5a5a;
@@ -114,19 +117,16 @@
   position: relative;
   margin-bottom: var(--space-5);
   padding: var(--space-6) 0 var(--space-6);
-  background: var(--home-band);
-  /* Paint the band edge to edge while the text stays in the container. */
-  box-shadow: 0 0 0 100vmax var(--home-ink);
-  clip-path: inset(0 -100vmax);
+  isolation: isolate;
   color: var(--home-paper);
   --focus-ring: var(--home-focus-dark);
 }
 
 .site-main--campus .page-header h1 {
   color: var(--home-paper);
-  font-size: clamp(2.25rem, 1.6rem + 2.6vw, 3.5rem);
-  font-weight: 900;
-  letter-spacing: -0.035em;
+  font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
   line-height: 1.05;
 }
 
@@ -163,8 +163,8 @@
 /* Section and step headings pick up the heavier campus type. */
 .site-main--campus .sell-step__title,
 .site-main--campus .pickup-section__heading {
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 /* Light red for selection and counts. */
@@ -184,4 +184,246 @@
 
 .site-main--campus .listing-card:hover .listing-card__title {
   color: var(--home-red-text);
+}
+
+/* Full-bleed band behind the page title: the grid needs a real layer, so it
+   sits on a pseudo-element as wide as the viewport. .site-main clips the
+   overflow sideways. */
+.site-main--campus .page-header::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  z-index: -1;
+  width: 100vw;
+  transform: translateX(-50%);
+  background: var(--home-band);
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.site-main {
+  overflow-x: clip;
+}
+
+/* =====================================================================
+   Shared type system (NVIDIA-style): one DIN-style family, 700 headings,
+   uppercase bold labels, tabular figures. One rule set for every page.
+   ===================================================================== */
+
+h1,
+h2,
+h3,
+.home-hero__title,
+.welcome-hero__title,
+.sign-in__wordmark,
+.sign-in__title {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+h1,
+.home-hero__title,
+.welcome-hero__title,
+.sign-in__wordmark {
+}
+
+/* Small uppercase labels in mono. */
+.page-header__eyebrow,
+.welcome-hero__eyebrow,
+.sign-in__eyebrow,
+.home-picker__label,
+.bid-panel-label,
+.status-pill,
+.listing-card__badge,
+.size-badge,
+.listing-page-tag,
+.sell-tag,
+.welcome-step__number,
+.pickup-section__count,
+.sell-step__count,
+.home-feed__count,
+.storefront-results-count,
+.listing-page-dl dt,
+.pickup-fact dt,
+.user-switcher__caption,
+.welcome-spots__title {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.page-header__eyebrow,
+.welcome-hero__eyebrow,
+.sign-in__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  font-size: var(--font-size-xs);
+}
+
+/* A small red square marks section labels, like a status LED. */
+.page-header__eyebrow::before,
+.welcome-hero__eyebrow::before,
+.sign-in__eyebrow::before {
+  content: '';
+  width: 0.55em;
+  height: 0.55em;
+  background: var(--home-red);
+  flex: none;
+}
+
+/* Form labels: mono, but in sentence case so they stay easy to read. */
+.field-label,
+.sign-in__label {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* Figures: prices, bids and timers line up in tabular mono. */
+.price,
+.countdown,
+.bid-panel-amount-number,
+.bid-panel-countdown,
+.sell-preview__price,
+.listing-card__meta,
+.storefront-drop-meta {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Buttons: squared and bold, no pill. */
+.btn {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+/* Cards and panels: hairline edges instead of soft shadows. */
+.listing-card,
+.bid-panel,
+.sell-step,
+.pickup-row,
+.storefront-drop-card {
+  box-shadow: none;
+}
+
+/* ---- Header: mono nav, expanded wordmark ---- */
+.top-bar--campus {
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.top-bar--campus .top-bar__wordmark {
+  display: inline-flex;
+  gap: 0.5rem;
+  color: var(--home-paper);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.top-bar--campus .top-bar__wordmark::before {
+  content: '';
+  align-self: center;
+  width: 0.7rem;
+  height: 0.7rem;
+  background: var(--home-red);
+  box-shadow: 0.35rem 0.35rem 0 var(--home-accent);
+  margin-right: 0.35rem;
+}
+
+.top-bar--campus .top-bar__link,
+.top-bar--campus .top-bar__account,
+.top-bar--campus .top-bar__sign-in {
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* ---- Footer: an ink bookend to the header ---- */
+.site-footer {
+  background: var(--home-ink);
+  border-top: 1px solid #2a2a2a;
+  color: rgba(255, 255, 255, 0.72);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  --focus-ring: var(--home-focus-dark);
+}
+
+.site-footer .muted,
+.site-footer .db-status {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.site-footer a,
+.site-footer .btn--ghost {
+  color: var(--home-paper);
+}
+
+.site-footer .btn--ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.site-footer .db-status__dot {
+  border-radius: 0;
+  background: #666666;
+}
+
+.site-footer .db-status__dot--connected {
+  background: #3ddc84;
+  box-shadow: 0 0 8px rgba(61, 220, 132, 0.6);
+}
+
+.site-footer .db-status__dot--offline {
+  background: var(--home-accent);
+}
+
+/* Listing detail: the title shares a column with the photo, so it stays on
+   paper instead of a full-width band. */
+.site-main--campus .listing-page-head .page-header {
+  padding: 0;
+  color: var(--color-text);
+  --focus-ring: var(--home-focus-light);
+}
+
+.site-main--campus .listing-page-head .page-header::before {
+  display: none;
+}
+
+.site-main--campus .listing-page-head .page-header h1 {
+  color: var(--color-text);
+}
+
+.site-main--campus .listing-page-head .page-header__eyebrow {
+  color: var(--home-red-text);
+}
+
+/* Drop page: the breadcrumb sits on the same band as the title. */
+.site-main--campus .storefront-breadcrumb {
+  position: relative;
+  isolation: isolate;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-xs);
+  --focus-ring: var(--home-focus-dark);
+}
+
+.site-main--campus .storefront-breadcrumb::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  z-index: -1;
+  width: 100vw;
+  transform: translateX(-50%);
+  background: var(--home-ink);
+}
+
+.site-main--campus .storefront-breadcrumb a {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.site-main--campus .storefront-breadcrumb a:hover {
+  color: var(--home-paper);
 }
