@@ -5,6 +5,27 @@
   padding-top: var(--space-6);
 }
 
+.back-market {
+  display: inline-block;
+  padding: 22px 0;
+  text-decoration: none;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+.back-market:hover { text-decoration: underline; }
+.listing-page-layout > * { min-width: 0; overflow-wrap: anywhere; }
+.listing-page-facts h2 { font-size: 1.25rem; margin-bottom: 8px; }
+.public-price {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  font-weight: 600;
+}
+.public-price .price, .public-price strong {
+  font-size: 1.85rem;
+  font-weight: 800;
+}
 .listing-page-layout {
   display: flex;
   flex-direction: column;
@@ -12,7 +33,7 @@
 }
 
 .listing-page-head .page-header {
-  padding-bottom: var(--space-3);
+  padding: 0 0 var(--space-4);
 }
 
 .listing-page-drop-link {
@@ -51,6 +72,8 @@
 }
 
 .listing-page-media .listing-photo {
+  aspect-ratio: 1;
+  max-height: 74vh;
   border-radius: var(--radius-lg);
 }
 
@@ -99,6 +122,10 @@
    bottom of the viewport. Sticky (not fixed) keeps its space in the flow, so
    no content or footer is hidden behind it at the end of the page. */
 @media (max-width: 767.98px) {
+  .listing-page-media { order: -1; }
+  .listing-page-layout { gap: 18px; }
+  .listing-page-media .listing-photo { max-height: 40dvh; }
+  .listing-page-head h1 { font-size: 1.6rem; }
   .listing-page-action {
     position: sticky;
     bottom: 0;
@@ -141,7 +168,7 @@
       'media .';
     column-gap: var(--space-7);
     row-gap: var(--space-5);
-    padding-top: var(--space-5);
+    padding-top: 4px;
   }
 
   .listing-page-head {
@@ -218,8 +245,8 @@
 
 .bid-panel-amount-number {
   display: inline-block;
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-bold);
+  font-size: 2rem;
+  font-weight: 800;
   line-height: var(--line-height-tight);
   font-variant-numeric: tabular-nums;
 }

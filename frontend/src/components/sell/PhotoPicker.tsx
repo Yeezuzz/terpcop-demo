@@ -66,7 +66,13 @@ export default function PhotoPicker({ gallery, error, disabled, onAdd }: PhotoPi
         <input id="sell-camera" type="file" accept="image/*" capture="environment"
           className="sell-photo__input visually-hidden"
           onChange={addSelection} />
-        <label htmlFor="sell-camera" className="sell-add-photo">Take photo</label>
+        <label htmlFor="sell-camera" className="sell-add-photo">
+          <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+            <path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10H2V9a2 2 0 0 1 2-2Z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+          Take photo
+        </label>
       </div>
       <p className="field-hint" id="photo-hint">The first photo is your cover. Add or drop up to 10 images.</p>
       {photos.length > 1 && selected && (
