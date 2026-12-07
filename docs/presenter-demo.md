@@ -2,6 +2,8 @@
 
 Wednesday, December 9, 2026 at 7:00 p.m. ET. Use branch `codex/terpcop-live-demo` and record `git rev-parse --short HEAD` on the presenting laptop. Keep the electronics photo and architecture slide on that laptop.
 
+For the current **TerpCop DB** hosted setup, use the [hosted demo guide](hosted-demo.md). The steps below are for the previously verified disposable local rehearsal.
+
 ## First setup
 
 Use a clean checkout and Docker, Supabase CLI 3.5, uv, Bun, and Chrome. Run these from its root in PowerShell. The setup command starts a disposable local Supabase project and asks for a demo-only password. It applies the committed baseline, marketplace role setup, and commerce migrations, then links one seller and two buyers and prints their local sign-in emails.

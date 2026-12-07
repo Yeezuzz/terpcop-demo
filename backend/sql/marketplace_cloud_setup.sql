@@ -64,8 +64,16 @@ BEGIN
         CREATE ROLE marketplace_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
             NOINHERIT NOBYPASSRLS;
     ELSE
-        ALTER ROLE marketplace_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
-            NOINHERIT NOBYPASSRLS;
+        -- Supabase's postgres user is not a superuser, so PostgreSQL 16+ refuses
+        -- ALTER ROLE ... NOSUPERUSER / NOBYPASSRLS even as no-ops. Fail closed
+        -- instead if an existing role has either attribute.
+        IF EXISTS (
+            SELECT 1 FROM pg_roles
+            WHERE rolname = 'marketplace_api' AND (rolsuper OR rolbypassrls)
+        ) THEN
+            RAISE EXCEPTION 'marketplace_api must not be a superuser or bypass RLS';
+        END IF;
+        ALTER ROLE marketplace_api LOGIN NOCREATEDB NOCREATEROLE NOINHERIT;
     END IF;
 END
 $$;
