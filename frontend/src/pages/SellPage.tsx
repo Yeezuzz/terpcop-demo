@@ -359,6 +359,8 @@ export default function SellPage() {
     <div className="container sell-workspace">
       <PageHeader
         title="Sell an item"
+        description={phase === 'photo' ? 'Start with a photo. Generate a draft or enter the details yourself.' : 'Review your details, set a price and choose a campus pickup spot.'}
+        actions={cover && <a href="#sell-preview-title" className="preview-link">Go to preview ↓</a>}
       />
 
       <form className="sell-flow" noValidate onSubmit={handleSubmit} aria-busy={busy || undefined}>

@@ -5,12 +5,14 @@ import { buttonClassName } from '../components/buttonStyles';
 import Button from '../components/Button';
 import ListingGallery from '../components/ListingGallery';
 import PageHeader from '../components/PageHeader';
+import Price from '../components/Price';
+import Countdown from '../components/Countdown';
 import SizeBadge from '../components/SizeBadge';
 import StatusPill from '../components/StatusPill';
 import BidPanel from '../components/listing/BidPanel';
 import ClaimPanel from '../components/listing/ClaimPanel';
 import '../components/listing/listing.css';
-import { formatDropDate, formatWindow } from '../format';
+import { formatDropDate, formatMoney, formatWindow } from '../format';
 import { useCurrentUser } from '../session';
 import { signInHref } from '../signInRedirect';
 import { ApiError, type ListingDetails } from '../types';
@@ -109,18 +111,17 @@ export default function ListingPage() {
       <span className="listing-page-drop-date"> · {formatDropDate(drop.date)}</span>
     </Link>
   ) : (
-    'Not tied to a drop'
+    capitalize(listing.category)
   );
 
   return (
     <div className="container listing-page">
+      <Link className="back-market" to={location.state?.browse ?? '/'}>← Back to marketplace</Link>
       <div className="listing-page-layout">
         <div className="listing-page-head">
           <PageHeader eyebrow={eyebrow} title={listing.title} />
           <ul className="listing-page-tags" aria-label="Listing details">
-            <li>
-              <SizeBadge size={listing.size} />
-            </li>
+            {listing.size && <li><SizeBadge size={listing.size} /></li>}
             <li className="listing-page-tag">{capitalize(listing.condition)}</li>
             <li className="listing-page-tag">{MODE_LABELS[listing.mode]}</li>
             {listing.catalogStatus && <li className="listing-page-tag">{listing.catalogStatus}</li>}
@@ -137,49 +138,36 @@ export default function ListingPage() {
         </div>
 
         <div className="listing-page-facts">
-          {listing.description && <p className="listing-page-description">{listing.description}</p>}
+          {listing.description && <div><h2>About this item</h2>
+            <p className="listing-page-description">{listing.description}</p></div>}
           <dl className="listing-page-dl">
             <div>
               <dt>Seller</dt>
               <dd>{seller.name}</dd>
             </div>
             <div>
-              <dt>Pickup spot</dt>
-              <dd>{listing.pickupLocation || 'Shared in the pickup card'}</dd>
-            </div>
-            <div>
-              <dt>Pickup window</dt>
-              <dd>{listing.pickupWindowStart ? pickupWindow : 'Shared in the pickup card'}</dd>
-            </div>
-            <div><dt>Category</dt><dd>{capitalize(listing.category)}</dd></div>
-            <div>
-              <dt>Size</dt>
-              <dd>{listing.size ?? 'No size'}</dd>
-            </div>
-            <div>
-              <dt>Condition</dt>
-              <dd>{capitalize(listing.condition)}</dd>
-            </div>
-            <div>
-              <dt>Drop</dt>
-              <dd>{drop ? drop.name : 'Not tied to a drop'}</dd>
+              <dt>Campus pickup</dt>
+              <dd>{listing.pickupLocation || 'Location and time shared only with the buyer and seller.'}</dd>
+              {listing.pickupWindowStart && <dd>{pickupWindow}</dd>}
             </div>
           </dl>
-          <p className="listing-page-footnote muted">
-            Pickup is at a public campus spot. Any payment happens in person at pickup.
-          </p>
+          <p className="listing-page-footnote muted">Meet in a public place on campus. {listing.mode !== 'free' && 'Pay in person at pickup.'}</p>
         </div>
 
         <div className="listing-page-action">
+          {(listing.commerceListingId === null || user.id === 'signed-out') && (
+            <div className="public-price">
+              {auction ? <>Starting bid <strong>{formatMoney(auction.startingPrice)}</strong>
+                <Countdown deadline={auction.deadline} className="bid-panel-countdown" /></>
+                : <Price listing={listing} />}
+            </div>
+          )}
           {listing.commerceListingId === null ? (
             <p className="muted">Live commerce is unavailable for this catalog listing.</p>
           ) : user.id === 'signed-out' ? (
             // Signed-out visitors can browse; acting needs an account. After
             // sign-in they return here and still have to click to act.
             <div className="listing-page-sign-in">
-              <p className="muted">
-                Sign in to {listing.mode === 'auction' ? 'bid on' : listing.mode === 'free' ? 'claim' : 'buy'} this item.
-              </p>
               <Link
                 to={signInHref(`${location.pathname}${location.search}`)}
                 className={buttonClassName('primary', true)}
