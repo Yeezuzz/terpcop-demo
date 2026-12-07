@@ -25,11 +25,14 @@ import ReviewPanel from '../components/sell/ReviewPanel';
 import SellStep from '../components/sell/SellStep';
 import {
   applyDraft,
+  DRAFT_FACT_FIELDS,
   focusFirstInvalid,
   initialValues,
   toPublishInput,
   sizeRequired,
   validate,
+  withoutDraftFacts,
+  type DraftFactField,
   type FieldErrors,
   type FieldName,
   type SellFormValues,
@@ -85,6 +88,7 @@ export default function SellPage() {
   const [publishing, setPublishing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const draftedFacts = useRef(new Set<DraftFactField>());
   const draftRequest = useRef<AbortController | null>(null);
   const priceRequest = useRef<AbortController | null>(null);
   const detailsHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -171,6 +175,9 @@ export default function SellPage() {
   }
 
   function updateValues(patch: Partial<SellFormValues>) {
+    for (const field of DRAFT_FACT_FIELDS) {
+      if (patch[field] !== undefined) draftedFacts.current.delete(field);
+    }
     setValues((current) => {
       const next = { ...current, ...patch };
       if (patch.category && !sizeRequired(patch.category)) next.size = '';
@@ -220,6 +227,10 @@ export default function SellPage() {
   }
 
   function coverWillChange() {
+    const priorDraftFacts = draftedFacts.current;
+    draftedFacts.current = new Set();
+    setValues((current) => withoutDraftFacts(current, priorDraftFacts));
+    setIdentity('');
     draftRequest.current?.abort();
     priceRequest.current?.abort();
     setDrafting(false);
@@ -250,13 +261,15 @@ export default function SellPage() {
     setDraftError(null);
     setConfirmRedraft(null);
     try {
+      const sellerValues = withoutDraftFacts(values, draftedFacts.current);
       const draft = choice === 'saved' ? getSavedDraft() : await draftFromPhoto(cover.file, cover.url, {
         condition: conditionConfirmed ? values.condition : null,
-        wear: values.damage, brand: values.brand, color: values.color, size: values.size,
+        wear: values.damage, brand: sellerValues.brand, color: sellerValues.color, size: sellerValues.size,
         yearsOwned: values.yearsOwned, originalPrice: values.originalPrice,
       }, request.signal);
       if (request.signal.aborted) return;
-      const next = applyDraft(values, draft);
+      const next = applyDraft(sellerValues, draft);
+      draftedFacts.current = new Set(DRAFT_FACT_FIELDS.filter((field) => !sellerValues[field] && next[field]));
       setValues(next);
       setDraftSource(draft.source);
       const exactItem = draft.pricingIdentity ?? '';
@@ -398,7 +411,7 @@ export default function SellPage() {
             </div>
             {confirmRedraft && (
               <div className="sell-notice sell-status" role="group" aria-label="Replace listing draft">
-                <p>Generating again replaces your title, description, category, size, and event choice. Your item facts, price, and pickup choices are kept.</p>
+                <p>This replaces the title, description, category, and suggested item details. Your price and pickup choices stay.</p>
                 <div className="sell-draft-actions">
                   <Button variant="secondary" disabled={busy} onClick={() => void startDraft(confirmRedraft)}>Replace draft</Button>
                   <Button variant="secondary" onClick={() => setConfirmRedraft(null)}>Keep my edits</Button>

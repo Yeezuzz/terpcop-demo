@@ -144,6 +144,19 @@ export function initialValues(): SellFormValues {
   };
 }
 
+export const DRAFT_FACT_FIELDS = ['brand', 'color', 'size'] as const;
+export type DraftFactField = (typeof DRAFT_FACT_FIELDS)[number];
+
+export function withoutDraftFacts(
+  values: SellFormValues,
+  draftedFacts: ReadonlySet<DraftFactField>,
+): SellFormValues {
+  if (!draftedFacts.size) return values;
+  const sellerValues = { ...values };
+  for (const field of draftedFacts) sellerValues[field] = '';
+  return sellerValues;
+}
+
 // Replaces the item fields with the draft; keeps pricing and pickup choices.
 export function applyDraft(values: SellFormValues, draft: ListingDraft): SellFormValues {
   return {
