@@ -1,0 +1,175 @@
+/* Sign-in page (live mode). Uses the campus tokens from styles/campus.css. */
+.sign-in {
+  display: grid;
+  place-items: center;
+  min-height: calc(100vh - var(--topbar-height) - 8rem);
+  padding: var(--space-6) var(--space-4);
+  /* A soft red glow behind the card on the white page. */
+  background:
+    radial-gradient(60% 50% at 50% 0%, rgba(226, 24, 51, 0.08), rgba(226, 24, 51, 0) 70%),
+    var(--home-paper);
+}
+
+.sign-in__card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: 880px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--home-paper);
+  box-shadow: 0 18px 48px rgba(17, 17, 17, 0.12);
+}
+
+/* ---- Brand panel ---- */
+.sign-in__brand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-5);
+  background: var(--home-band);
+  color: var(--home-paper);
+}
+
+.sign-in__wordmark {
+  margin: 0;
+  font-size: clamp(2.5rem, 1.8rem + 3vw, 3.75rem);
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.sign-in__rule {
+  display: block;
+  width: 3.5rem;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--home-rule);
+}
+
+.sign-in__tagline {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-medium);
+}
+
+.sign-in__points {
+  display: none;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.sign-in__points li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.sign-in__points li::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--home-red);
+  transform: translateY(-1px);
+}
+
+/* ---- Form panel ---- */
+.sign-in__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-5);
+}
+
+.sign-in__eyebrow {
+  margin: 0;
+  color: var(--home-red-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sign-in__title {
+  margin: 0;
+  font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+.sign-in__reason {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.sign-in__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sign-in__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sign-in__label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.sign-in__input {
+  min-height: 3rem;
+  border-radius: var(--radius-md);
+}
+
+.sign-in__error {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--home-red);
+  border-radius: var(--radius-sm);
+  background: var(--home-red-tint);
+  color: var(--home-red-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.sign-in__browse {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.sign-in__browse a {
+  color: var(--home-red-text);
+  font-weight: var(--font-weight-bold);
+}
+
+@media (min-width: 720px) {
+  .sign-in__card {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+
+  .sign-in__brand {
+    justify-content: center;
+    padding: var(--space-7) var(--space-6);
+  }
+
+  .sign-in__points {
+    display: flex;
+  }
+
+  .sign-in__panel {
+    justify-content: center;
+    padding: var(--space-7) var(--space-6);
+  }
+}
