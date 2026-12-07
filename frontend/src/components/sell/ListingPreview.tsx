@@ -37,7 +37,7 @@ export default function ListingPreview({ values, priceText, gallery }: ListingPr
           <p className="sell-description">{listingDescription(values)}</p>
         </div>
       </div>
-      {isLiveDemo && <p className="field-hint">These photos are a local preview. Live listings display a generic image until photo storage is connected.</p>}
+      {isLiveDemo && <p className="field-hint">Your first photo will appear on the browse card.</p>}
     </aside>
   );
 }

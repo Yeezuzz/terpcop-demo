@@ -4,6 +4,10 @@ Updated December 5, 2026. Start here for planning and coding in `terpcop-demo`.
 This is a condensed handoff, not a transcript or proof of hosted deployment.
 Keep current decisions here so future work needs only the relevant source files.
 
+## Published listing photos · December 7
+
+The photo branch connects Sell, Home and detail through ordered public Supabase Storage JPEGs. [Hosted setup](hosted-demo.md) requires the photo migration, bucket and server-only secret before rollout. Verified on disposable Supabase. Hosted configuration and legacy photo backfill remain separate. Earlier generic-image notes below describe previous builds.
+
 ## Hosted demo decision · December 6
 
 Use **TerpCop DB** for hosted Auth and Postgres, with FastAPI and Vite on the presenting laptop. Follow the [hosted demo guide](hosted-demo.md). Jason confirms the project, schema, restricted role, and linked local-to-the-project demo accounts. Wes checks the seller UI, Aathy checks the buyer UI, and Nihal integrates and records a complete three-session run. The earlier disposable browser rehearsal remains evidence for local mode. Hosted readiness still requires its own verification.

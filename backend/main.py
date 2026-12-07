@@ -1,12 +1,14 @@
 import asyncio
 import logging
+import os
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from decimal import Decimal
 from functools import lru_cache
 from typing import Annotated, NoReturn
 from uuid import UUID
 
+import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import text
@@ -17,6 +19,7 @@ from catalog_commerce import (
     LISTING_SELECT,
     ListingCreate,
     catalog_listing,
+    catalog_row,
     edit_listing,
     profile_id,
     publish,
@@ -31,6 +34,7 @@ from gemini_listings import (
     draft_listing,
     read_photo,
 )
+from listing_photos import publish_gallery, read_gallery, sweep_pending
 from listing_prices import PriceInput, price_listing
 
 logger = logging.getLogger(__name__)
@@ -51,9 +55,19 @@ def raise_database_error(exc: SQLAlchemyError) -> NoReturn:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    cleanup = (
+        asyncio.create_task(sweep_pending())
+        if os.getenv("SUPABASE_SECRET_KEY")
+        and not os.environ["SUPABASE_SECRET_KEY"].startswith("replace-")
+        else None
+    )
     try:
         yield
     finally:
+        if cleanup:
+            cleanup.cancel()
+            with suppress(asyncio.CancelledError):
+                await cleanup
         await dispose_engine()
         if service.cache_info().currsize:
             service().engine.dispose()
@@ -331,7 +345,7 @@ async def list_listings(
         )
     except SQLAlchemyError as exc:
         raise_database_error(exc)
-    return [dict(row) for row in result.mappings().all()]
+    return [catalog_row(row) for row in result.mappings().all()]
 
 
 @app.get("/users/{user_id}/listings")
@@ -346,7 +360,31 @@ async def list_user_listings(user_id: int, session: CatalogSession):
         )
     except SQLAlchemyError as exc:
         raise_database_error(exc)
-    return [dict(row) for row in result.mappings().all()]
+    return [catalog_row(row) for row in result.mappings().all()]
+
+
+gallery_slots = asyncio.Semaphore(4)
+
+
+@app.post("/listings/with-photos", status_code=201)
+async def create_photo_listing(
+    request: Request,
+    caller: CatalogCaller,
+    session: CatalogSession,
+    _seller: LinkedSeller,
+):
+    if gallery_slots.locked():
+        fail(429, "Photo publishing is busy. Retry shortly.")
+    try:
+        async with gallery_slots:
+            listing, draft, images = await read_gallery(request)
+            return await publish_gallery(session, caller, listing, draft, images)
+    except (httpx.HTTPError, TimeoutError):
+        fail(503, "Photo storage failed. Your draft is still here. Retry publishing.")
+    except IntegrityError as exc:
+        raise HTTPException(400, "Listing references or values are invalid") from exc
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
 
 
 @app.post("/listings", status_code=201)

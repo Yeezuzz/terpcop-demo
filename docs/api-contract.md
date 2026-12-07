@@ -121,6 +121,10 @@ same size, then category only. `amount` is the rounded average; with fewer than
 
 ## publishListing
 
+**Live Sell** sends authenticated multipart `POST /api/listings/with-photos` with the existing snake_case `ListingCreate` JSON in `listing`, a per-editor UUID in `draft_id`, and 1–10 repeated `photos` parts in cover-first order (prepared JPEG, 256 KiB each). A 201 returns the catalog row. Browse and detail return the same public `photos` URL array, empty for legacy listings. Repeat the same draft ID to recover the original listing. A pending upload returns 409, invalid images return 413/415/422, and Storage failure returns 503. The JSON `POST /api/listings` remains available for clients without photos.
+
+**Mock client**
+
 | | |
 |---|---|
 | Method and path | `POST /api/listings` (auth) |
