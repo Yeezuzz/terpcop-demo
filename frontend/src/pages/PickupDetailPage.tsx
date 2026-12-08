@@ -10,7 +10,6 @@ import SizeBadge from '../components/SizeBadge';
 import { pickupMeetingLine, pickupModeLine, pickupRole } from '../components/pickups/pickupText';
 import '../components/pickups/pickups.css';
 import { formatWindow, initials } from '../format';
-import { SHOP_PATH } from '../marketplaceRoutes';
 import { useCurrentUser } from '../session';
 import { ApiError, type PickupDetails, type Profile } from '../types';
 
@@ -83,7 +82,7 @@ export default function PickupDetailPage() {
   }
 
   const backLink = (
-    <Link to={isLiveDemo ? SHOP_PATH : '/pickups'} className={buttonClassName('secondary')}>
+    <Link to={isLiveDemo ? '/' : '/pickups'} className={buttonClassName('secondary')}>
       {isLiveDemo ? 'Browse listings' : 'My pickups'}
     </Link>
   );
@@ -123,7 +122,7 @@ export default function PickupDetailPage() {
             <Button variant="secondary" onClick={retry}>
               Try again
             </Button>
-            <Link to={isLiveDemo ? SHOP_PATH : '/pickups'} className={buttonClassName('ghost')}>
+            <Link to={isLiveDemo ? '/' : '/pickups'} className={buttonClassName('ghost')}>
               {isLiveDemo ? 'Browse listings' : 'My pickups'}
             </Link>
           </div>

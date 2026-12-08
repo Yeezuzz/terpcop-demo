@@ -61,11 +61,11 @@ export default function PhotoPicker({ gallery, error, disabled, onAdd }: PhotoPi
         ))}
         <div className="sell-photo-actions">
           <input id={fieldId('photos')} type="file" accept="image/*" multiple
-            className="sell-photo__input visually-hidden" disabled={disabled}
+            className="sell-photo__input visually-hidden"
             aria-invalid={!!message} aria-describedby={describedBy('photo-hint', message && errorId('photos'))}
             onChange={addSelection} />
           <label htmlFor={fieldId('photos')} className="sell-add-photo">
-            <span aria-hidden="true">+</span>Choose photos
+            <span aria-hidden="true">+</span>Add photos
           </label>
         </div>
       </div>

@@ -14,7 +14,6 @@ import BidPanel from '../components/listing/BidPanel';
 import ClaimPanel from '../components/listing/ClaimPanel';
 import '../components/listing/listing.css';
 import { capitalize, formatDropDate, formatMoney, formatWindow } from '../format';
-import { SHOP_PATH } from '../marketplaceRoutes';
 import { useCurrentUser } from '../session';
 import { signInHref } from '../signInRedirect';
 import { ApiError, type ListingDetails } from '../types';
@@ -76,8 +75,8 @@ export default function ListingPage() {
           title="Listing not found"
           description="It may have been removed, or the link is wrong."
         />
-        <Link to={SHOP_PATH} className={buttonClassName('secondary')}>
-          Back to marketplace
+        <Link to="/" className={buttonClassName('secondary')}>
+          Back to home
         </Link>
       </div>
     );
@@ -114,7 +113,7 @@ export default function ListingPage() {
 
   return (
     <div className="container listing-page">
-      <Link className="back-market" to={location.state?.browse ?? SHOP_PATH} state={{ browseKey: location.state?.browseKey }}>← Back to marketplace</Link>
+      <Link className="back-market" to={location.state?.browse ?? '/'} state={{ browseKey: location.state?.browseKey }}>← Back to marketplace</Link>
       <div className="listing-page-layout">
         <div className="listing-page-head">
           <PageHeader eyebrow={eyebrow} title={listing.title} />
@@ -125,7 +124,7 @@ export default function ListingPage() {
             {listing.catalogStatus && <li className="listing-page-tag">{listing.catalogStatus}</li>}
             {listing.isDemo && (
               <li>
-                <StatusPill status="demo" label="Demo" />
+                <StatusPill status="demo" label="Demo listing" />
               </li>
             )}
           </ul>

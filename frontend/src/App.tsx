@@ -7,12 +7,10 @@ import { isLiveDemo } from './api/mode';
 import MarketplaceHeader from './components/MarketplaceHeader';
 import HomePage from './pages/HomePage';
 import DemoSignIn from './pages/DemoSignIn';
-import { hasLegacyShopFilters, SHOP_PATH } from './marketplaceRoutes';
 import { useCurrentUser } from './session';
 import { safeNextPath, SIGN_IN_PATH, signInHref } from './signInRedirect';
 
 const WelcomePage = lazy(() => import('./pages/WelcomePage'));
-const WelcomeScreen = lazy(() => import('./pages/WelcomeScreen'));
 const DropPage = lazy(() => import('./pages/DropPage'));
 const ListingPage = lazy(() => import('./pages/ListingPage'));
 const SellPage = lazy(() => import('./pages/SellPage'));
@@ -97,16 +95,6 @@ function SignInRoute() {
   return <DemoSignIn />;
 }
 
-function WelcomeRoute() {
-  const user = useCurrentUser();
-  const { search, hash, state } = useLocation();
-  const [params] = useSearchParams();
-  if (user.id !== 'signed-out' || hasLegacyShopFilters(params)) {
-    return <Navigate to={{ pathname: SHOP_PATH, search, hash }} state={state} replace />;
-  }
-  return <WelcomeScreen />;
-}
-
 function AppRoutes() {
   const user = useCurrentUser();
   // Keyed by the acting user so switching accounts remounts the page and
@@ -115,8 +103,7 @@ function AppRoutes() {
     <main id="main" className="site-main site-main--campus" key={user.id}>
       <Suspense fallback={<p className="container page-loading">Loading…</p>}>
         <Routes>
-          <Route path="/" element={<WelcomeRoute />} />
-          <Route path={SHOP_PATH} element={<HomePage />} />
+          <Route path="/" element={<HomePage />} />
           <Route path="/welcome" element={<WelcomePage />} />
           <Route path="/drops/:dropId" element={<DropPage />} />
           <Route path="/listings/:listingId" element={<ListingPage />} />

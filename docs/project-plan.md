@@ -4,13 +4,13 @@ Updated December 7, 2026. Start here for planning and coding in `terpcop-demo`.
 This is a condensed handoff, not a transcript or proof of hosted deployment.
 Keep current decisions here so future work needs only the relevant source files.
 
-## Welcome, marketplace, and laptop rehearsal
+## Marketplace and laptop rehearsal
 
-Signed-out visitors start at `/` with the original TerpCop wordmark, turtle, and animated shelf. Guests and signed-in users can browse `/shop`. Existing root browse URLs with search, category, or sort redirect to `/shop` with their parameters. The marketplace banner uses hosted catalog photos, respects reduced motion, and appears when there is no active keyword or category filter. The [hosted demo guide](hosted-demo.md#five-minute-laptop-demo) has the laptop cue sheet, image file, manual entry fallback, and buyer gallery check.
+The laptop uses the frontend from `main` at `c58ade6`. The original homepage at `/` includes the TerpCop wordmark, turtle, and animated shelf above the catalog. The [hosted demo guide](hosted-demo.md#five-minute-laptop-demo) has the laptop cue sheet, image file, manual entry fallback, and buyer gallery check.
 
 ## Hosted demo inventory and search
 
-The [hackathon inventory](../backend/scripts/demo_inventory/README.md) adds 50 marked samples across 17 seller categories. The importer checkpoints stable draft IDs and their hosted catalog IDs. The search box suggests categories and current products, and submits to the shareable browse URL. Live and mock search require each typed word to match somewhere in the title, description, or category.
+The [hackathon inventory](../backend/scripts/demo_inventory/README.md) adds 50 marked samples across 17 seller categories. The importer checkpoints stable draft IDs and their hosted catalog IDs. The homepage search submits to the shareable browse URL. Hosted search still matches each word across the title, description, and category in any order.
 
 ## Marketplace frontend · December 7
 

@@ -12,7 +12,6 @@ import ListingResults from '../components/storefront/ListingResults';
 import { useResource, type ResourceState } from '../components/storefront/useResource';
 import '../components/storefront/storefront.css';
 import { formatDropDate } from '../format';
-import { SHOP_PATH } from '../marketplaceRoutes';
 import { ApiError, SIZES, type Drop, type Size } from '../types';
 
 function sizeFromParam(value: string | null): Size | null {
@@ -75,13 +74,13 @@ export default function DropPage() {
           title={notFound ? 'We could not find that drop' : 'Something went wrong'}
           body={
             notFound
-              ? 'The link may be wrong or the drop was removed.'
+              ? 'The link may be wrong or the drop was removed. Browse the drops on the home page instead.'
               : 'Please try again in a moment.'
           }
           action={
             notFound ? (
-              <Link to={SHOP_PATH} className={buttonClassName('secondary')}>
-                Back to marketplace
+              <Link to="/" className={buttonClassName('secondary')}>
+                Back to home
               </Link>
             ) : (
               <Button variant="secondary" onClick={drop.retry}>
@@ -101,7 +100,7 @@ export default function DropPage() {
   return (
     <div className="container storefront-page">
       <p className="storefront-breadcrumb">
-        <Link to={SHOP_PATH}>← Back to marketplace</Link>
+        <Link to="/">← All drops</Link>
       </p>
       <PageHeader
         eyebrow={<DropPills drop={current} />}
@@ -120,8 +119,8 @@ export default function DropPage() {
           title="Upcoming. Items appear after the event"
           body="Once the event happens, students can list what they picked up here. Check back after the drop."
           action={
-            <Link to={SHOP_PATH} className={buttonClassName('secondary')}>
-              Browse marketplace
+            <Link to="/" className={buttonClassName('secondary')}>
+              Browse past drops
             </Link>
           }
         />

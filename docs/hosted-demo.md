@@ -56,9 +56,9 @@ Open [the frontend](http://127.0.0.1:5173). Check `/api/db/ping` and `/api/listi
 
 ## Five-minute laptop demo
 
-Before presenting, open Welcome in a signed-out browser tab and pre-sign in as the approved seller and buyer in separate sessions. Keep the offline Owala product photo ready at `.tools/photo-to-listing-inputs/owala.png` in the demo checkout. The pinned `c58ade6` build is the earlier laptop fallback.
+Before presenting, open the homepage and pre-sign in as the approved seller and buyer in separate sessions. Keep the offline Owala product photo ready at `.tools/photo-to-listing-inputs/owala.png` in the demo checkout.
 
-1. **0:00–0:35** Show Welcome at `/`, select **Shop as guest**, then show the animated strip and a keyword search in `/shop`.
+1. **0:00–0:35** Show the illustrated shelf at `/`, then select **Browse listings** or enter a keyword to open the results.
 2. **0:35–2:00** In the seller window, open Sell and select **Choose photos**. Pick the offline Owala photo. If using several photos, put the cover first. Select **Generate listing**.
 3. **2:00–3:40** Review the draft and set the price manually. If Gemini is unavailable, select **Enter details myself** and keep the existing photo preview. For a publication rehearsal, use a title such as `REHEARSAL ONLY - Owala FreeSip`, the inventory demo notice, and a demo-only pickup note. Publish once and note the ID from **View listing**.
 4. **3:40–5:00** Search for the rehearsal title in the buyer window. Open and refresh the listing to confirm the cover. Existing demo listing **#8** has two hosted photos and is available for a read-only gallery walkthrough.

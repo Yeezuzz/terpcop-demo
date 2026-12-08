@@ -3,8 +3,6 @@
 
 export type UserId = string;
 
-export const DEMO_LISTING_NOTICE = 'TerpCop hackathon demo listing. You can try the transaction flow, but no real sale, payment, or meetup will take place.';
-
 export interface Profile {
   id: UserId;
   name: string;

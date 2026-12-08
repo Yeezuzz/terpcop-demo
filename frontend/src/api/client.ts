@@ -42,8 +42,8 @@ export function getDrop(dropId: string): Promise<Drop> {
 }
 
 // GET /api/listings?dropId=&q=&size=&includeInactive=&limit=
-export function listListings(params: ListListingsParams = {}, signal?: AbortSignal): Promise<ListingSummary[]> {
-  return isLiveDemo ? live.listListings(params, signal) : mock.listListings(params);
+export function listListings(params: ListListingsParams = {}): Promise<ListingSummary[]> {
+  return isLiveDemo ? live.listListings(params) : mock.listListings(params);
 }
 
 // GET /api/listings/{listingId}

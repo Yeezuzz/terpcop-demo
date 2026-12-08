@@ -1,7 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Button from '../components/Button';
-import { SHOP_PATH } from '../marketplaceRoutes';
 import { signInDemo } from '../session';
 import { safeNextPath } from '../signInRedirect';
 import './sign-in.css';
@@ -89,7 +88,7 @@ export default function DemoSignIn() {
           </form>
 
           <p className="sign-in__browse">
-            Just looking? <Link to={SHOP_PATH}>Browse without signing in</Link>
+            Just looking? <Link to="/">Browse without signing in</Link>
           </p>
         </div>
       </div>
