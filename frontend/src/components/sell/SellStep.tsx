@@ -1,46 +1,35 @@
-import { motion, useReducedMotion } from 'motion/react';
 import type { ReactNode, Ref } from 'react';
 
 interface SellStepProps {
   step: number;
   total: number;
   title: string;
-  description?: ReactNode;
-  // Lets the page move focus to this step's heading.
+  active: boolean;
+  summary?: string;
+  onOpen?: () => void;
+  onContinue?: () => void;
   headingRef?: Ref<HTMLHeadingElement>;
   children: ReactNode;
 }
 
-// One numbered step of the sell flow. Fades in when revealed, unless the
-// user prefers reduced motion.
-export default function SellStep({
-  step,
-  total,
-  title,
-  description,
-  headingRef,
-  children,
-}: SellStepProps) {
-  const reduceMotion = useReducedMotion();
+export default function SellStep({ step, total, title, active, summary, onOpen, onContinue, headingRef, children }: SellStepProps) {
   const headingId = `sell-step-${step}-heading`;
+  const panelId = `sell-step-${step}-body`;
   return (
-    <motion.section
-      className="sell-step"
-      aria-labelledby={headingId}
-      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, ease: [0.4, 0, 0.2, 1] }}
-    >
+    <section className={`sell-step${active ? ' sell-step--active' : ''}`} data-step={step} aria-labelledby={headingId}>
       <header className="sell-step__header">
-        <p className="sell-step__count">
-          Step {step} of {total}
-        </p>
-        <h2 className="sell-step__title" id={headingId} ref={headingRef} tabIndex={-1}>
-          {title}
+        <h2 id={headingId} ref={headingRef} tabIndex={-1} className="sell-step__title">
+          {!active && onOpen ? <button type="button" className="sell-step__toggle" onClick={onOpen}
+            aria-expanded={false} aria-controls={panelId}>
+            <span>{title}</span><span aria-hidden="true">↗</span>
+          </button> : title}
         </h2>
-        {description && <p className="sell-step__description muted">{description}</p>}
+        {active ? <p className="sell-step__count">Step {step} of {total}</p> : <p className="sell-step__summary">{summary}</p>}
       </header>
-      <div className="sell-step__body">{children}</div>
-    </motion.section>
+      <div id={panelId} className="sell-step__body" hidden={!active}>
+        {children}
+        {onContinue && <button className="btn btn--secondary sell-continue" type="button" onClick={onContinue}>Continue →</button>}
+      </div>
+    </section>
   );
 }

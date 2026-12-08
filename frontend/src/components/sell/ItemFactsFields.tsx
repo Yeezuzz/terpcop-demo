@@ -6,14 +6,12 @@ interface ItemFactsFieldsProps {
   values: SellFormValues;
   errors: FieldErrors;
   onChange: (patch: Partial<SellFormValues>) => void;
-  conditionConfirmed?: boolean;
-  onConditionConfirmed?: (value: boolean) => void;
   visibleWear?: string;
   onVisibleWear?: (value: string) => void;
 }
 
 export default function ItemFactsFields({
-  values, errors, onChange, conditionConfirmed, onConditionConfirmed, visibleWear, onVisibleWear,
+  values, errors, onChange, visibleWear, onVisibleWear,
 }: ItemFactsFieldsProps) {
   return (
     <div className="sell-fields">
@@ -49,25 +47,6 @@ export default function ItemFactsFields({
             />
           )}
         </SellField>
-
-        <SellField
-          name="originalPrice"
-          label="Original price (optional)"
-          error={errors.originalPrice}
-          hint="What you originally paid, in dollars."
-        >
-          {(control) => (
-            <input
-              {...control}
-              className="input"
-              type="text"
-              inputMode="decimal"
-              value={values.originalPrice}
-              maxLength={12}
-              onChange={(event) => onChange({ originalPrice: event.target.value })}
-            />
-          )}
-        </SellField>
       </div>
 
       {onVisibleWear && (
@@ -97,13 +76,6 @@ export default function ItemFactsFields({
           />
         )}
       </SellField>
-      {onConditionConfirmed && (
-        <label>
-          <input type="checkbox" checked={conditionConfirmed}
-            onChange={(event) => onConditionConfirmed(event.target.checked)} />
-          {' '}I confirm the condition and known damage for pricing
-        </label>
-      )}
       <details className="sell-more">
         <summary>More details</summary>
         <div className="sell-fields">

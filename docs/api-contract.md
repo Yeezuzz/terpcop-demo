@@ -94,11 +94,11 @@ mock in `frontend/src/api/mock.ts`. Types referenced below are defined in
 | | |
 |---|---|
 | Method and path | `POST /api/drafts` (auth, `multipart/form-data` with `photo`) |
-| Request | Bearer token for a linked profile, one `photo` (4 MB max, JPEG/PNG/WebP), and optional `facts` JSON form field. Facts include confirmed `condition`, `wear`, `brand`, `color`, `size`, `yearsOwned`, and `originalPrice`. |
+| Request | Bearer token for a linked profile, one `photo` (4 MB max, JPEG/PNG/WebP), and optional `facts` JSON form field. Facts include the selected `condition`, `wear`, `brand`, `color`, `size`, and `yearsOwned`. |
 | Response | `ListingDraft`: `{ title, description, category, size, condition, suggestedDropId, source: "live", brand, color, visibleWear, pricingIdentity, questions }`. Unknown size is null. The category uses the seller taxonomy. |
 | Errors | FastAPI `detail` envelope. `401`/`403` for Auth/profile, `413` for size, `415` for file type, `422` for invalid or unreadable images, `429` for a busy server, `503` for provider failure. The seller can explicitly select the labeled saved example. |
 
-Live mode uses the signed-in `POST /api/price-suggestions`. Send `{ title, category, identity, condition, wear, brand, size }` as JSON. The response includes nullable `amount`, `lowCents`, `highCents`, `basis`, and `limitation`, plus `sampleCount`, `checkedOn`, `wearExplanation`, `sources`, and `searchSuggestions`. The recommended `amount` is in whole USD. Source amounts and range endpoints are integer cents. See the [photo-to-listing guide](photo-to-listing.md) for evidence and fallback rules. The mock suggestion contract below is unchanged.
+Live mode uses the signed-in `POST /api/price-suggestions`. Send `{ title, category, identity, condition, wear, brand, size }` as JSON. The response includes nullable `amount`, `lowCents`, `highCents`, `basis`, and `limitation`, plus `sampleCount`, `checkedOn`, `wearExplanation`, `sources`, and `searchSuggestions`. The recommended `amount` is in whole USD and uses the verified new retail price adjusted for condition. A successful lookup has `basis` set to `new retail`. Source amounts and range endpoints are integer cents. See the [photo-to-listing guide](photo-to-listing.md) for evidence and fallback rules. The mock suggestion contract below is unchanged.
 
 ## getPriceSuggestion
 

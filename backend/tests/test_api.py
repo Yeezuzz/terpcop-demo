@@ -1,11 +1,15 @@
+import asyncio
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import httpx
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 import commerce
+import listing_photos
 import main
 
 
@@ -55,3 +59,18 @@ def test_api_input_and_auth_header(monkeypatch):
     )
     assert response.status_code == 200
     assert response.json() == {"minimum_bid_cents": 1100}
+
+
+def test_gallery_publish_before_photo_migration(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "http://localhost:54321")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "test-only")
+    session = AsyncMock(spec=AsyncSession)
+    session.info = {}
+    session.scalar.return_value = False
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(listing_photos.publish_gallery(session, uuid4(), None, uuid4(), []))
+    assert error.value.status_code == 503
+    assert "draft" in error.value.detail["message"]
+    session.scalar.assert_awaited_once()
+    assert "to_regclass" in str(session.scalar.await_args.args[0])
+    session.execute.assert_not_awaited()

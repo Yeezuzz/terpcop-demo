@@ -1,14 +1,10 @@
-/* Sign-in page (live mode). Uses the campus tokens from styles/campus.css. */
+/* Live account sign-in. */
 .sign-in {
   display: grid;
   place-items: center;
   min-height: calc(100vh - var(--topbar-height) - 8rem);
   padding: var(--space-6) var(--space-4);
-  /* The same light engineering grid as the welcome page. */
-  background:
-    linear-gradient(rgba(17, 17, 17, 0.05) 1px, transparent 1px) 0 0 / 32px 32px,
-    linear-gradient(90deg, rgba(17, 17, 17, 0.05) 1px, transparent 1px) 0 0 / 32px 32px,
-    #f6f6f6;
+  background: var(--color-bg);
 }
 
 .sign-in__card {
@@ -19,8 +15,8 @@
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  background: var(--home-paper);
-  box-shadow: 6px 6px 0 var(--home-ink);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
 }
 
 /* ---- Brand panel ---- */
@@ -29,16 +25,13 @@
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-6) var(--space-5);
-  background: var(--home-band);
-  color: var(--home-paper);
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 
 .sign-in__wordmark {
   margin: 0;
   font-size: clamp(2.5rem, 1.8rem + 3vw, 3.75rem);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1;
 }
 
 .sign-in__rule {
@@ -46,12 +39,12 @@
   width: 3.5rem;
   height: 4px;
   border-radius: 2px;
-  background: var(--home-rule);
+  background: var(--color-primary);
 }
 
 .sign-in__tagline {
   margin: 0;
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--color-text-muted);
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-medium);
 }
@@ -63,7 +56,7 @@
   margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--color-text-muted);
 }
 
 .sign-in__points li {
@@ -78,7 +71,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--home-red);
+  background: var(--color-primary);
   transform: translateY(-1px);
 }
 
@@ -92,7 +85,7 @@
 
 .sign-in__eyebrow {
   margin: 0;
-  color: var(--home-red-text);
+  color: var(--color-primary-text);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
   letter-spacing: 0.08em;
@@ -136,10 +129,10 @@
 .sign-in__error {
   margin: 0;
   padding: var(--space-3) var(--space-4);
-  border-left: 3px solid var(--home-red);
+  border-left: 3px solid var(--color-primary);
   border-radius: var(--radius-sm);
-  background: var(--home-red-tint);
-  color: var(--home-red-text);
+  background: var(--color-warning-bg);
+  color: var(--color-primary-text);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
 }
@@ -151,7 +144,7 @@
 }
 
 .sign-in__browse a {
-  color: var(--home-red-text);
+  color: var(--color-primary-text);
   font-weight: var(--font-weight-bold);
 }
 

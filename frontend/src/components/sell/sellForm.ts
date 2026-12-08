@@ -1,4 +1,5 @@
 // Form state, validation, and conversion helpers for the sell flow.
+import { formatWindow } from '../../format';
 import { PICKUP_SPOTS, SELL_CATEGORIES } from '../../types';
 import type {
   Category,
@@ -21,7 +22,6 @@ export interface SellFormValues {
   damage: string;
   color: string;
   brand: string;
-  originalPrice: string;
   mode: 'fixed' | 'auction';
   // Raw text of the price field. Only used once the seller has typed a price.
   price: string;
@@ -45,7 +45,6 @@ export type FieldName =
   | 'color'
   | 'brand'
   | 'damage'
-  | 'originalPrice'
   | 'mode'
   | 'price'
   | 'durationMinutes'
@@ -60,7 +59,6 @@ export const FIELD_ORDER: FieldName[] = [
   'photos',
   'condition',
   'yearsOwned',
-  'originalPrice',
   'damage',
   'title',
   'description',
@@ -76,11 +74,13 @@ export const FIELD_ORDER: FieldName[] = [
 ];
 
 export const DURATION_OPTIONS = [
-  { minutes: 1, label: '1 minute (rehearsal)' },
-  { minutes: 2, label: '2 minutes (demo)' },
-  { minutes: 60, label: '1 hour' },
-  { minutes: 1440, label: '1 day' },
-] as const;
+  { minutes: 1, duration: '1 minute', hint: 'rehearsal' },
+  { minutes: 2, duration: '2 minutes', hint: 'demo' },
+  { minutes: 60, duration: '1 hour' },
+  { minutes: 1440, duration: '1 day' },
+].map(({ minutes, duration, hint }) => ({
+  minutes, duration, label: hint ? `${duration} (${hint})` : duration,
+}));
 
 export const MODE_OPTIONS: Array<{ mode: SellFormValues['mode']; label: string; hint: string }> = [
   { mode: 'fixed', label: 'Fixed price', hint: 'Set an asking price for your item.' },
@@ -113,6 +113,12 @@ export function parseLocalInput(value: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+export function draftPickupWindow(values: SellFormValues): string | undefined {
+  const start = parseLocalInput(values.pickupWindowStart);
+  const end = parseLocalInput(values.pickupWindowEnd);
+  return start && end && end > start ? formatWindow(values.pickupWindowStart, values.pickupWindowEnd) : undefined;
+}
+
 // Tomorrow, 12:00 to 2:00 p.m. local time.
 export function defaultPickupWindow(now = new Date()): { start: string; end: string } {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12, 0);
@@ -133,7 +139,6 @@ export function initialValues(): SellFormValues {
     damage: '',
     color: '',
     brand: '',
-    originalPrice: '',
     mode: 'fixed',
     price: '',
     priceTouched: false,
@@ -196,14 +201,6 @@ export function validate(
   ) {
     errors.yearsOwned = 'Enter zero or a positive number of years, or leave it blank.';
   }
-  const originalPrice = parsePrice(values.originalPrice);
-  if (
-    values.originalPrice.trim() &&
-    (originalPrice === null || !Number.isFinite(originalPrice) ||
-      !/^\d+(\.\d{1,2})?$/.test(values.originalPrice.trim()))
-  ) {
-    errors.originalPrice = 'Enter an original price with up to two decimal places, or leave it blank.';
-  }
   if (!MODE_OPTIONS.some((option) => option.mode === values.mode)) {
     errors.mode = 'Choose fixed price or auction.';
   }
@@ -248,10 +245,9 @@ export function validate(
 // Item facts travel through the existing description field.
 export function listingDescription(values: SellFormValues): string {
   const facts = [];
-  if (sizeRequired(values.category) && values.size) facts.push(`Size: ${values.size.trim()}`);
+  if (sizeRequired(values.category) && values.size.trim()) facts.push(`Size: ${values.size.trim()}`);
   if (values.yearsOwned.trim()) facts.push(`Years owned: ${values.yearsOwned.trim()}`);
   if (values.damage.trim()) facts.push(`Known damage: ${values.damage.trim()}`);
-  if (values.originalPrice.trim()) facts.push(`Original price: $${values.originalPrice.trim()}`);
   if (values.color.trim()) facts.push(`Color: ${values.color.trim()}`);
   if (values.brand.trim()) facts.push(`Brand: ${values.brand.trim()}`);
   return [values.description.trim(), facts.join('\n')].filter(Boolean).join('\n\n');
@@ -289,6 +285,9 @@ export function focusFirstInvalid(errors: FieldErrors): void {
   if (!first) return;
   const element = document.getElementById(fieldId(first));
   if (!element) return;
+  for (let details = element.closest('details'); details; details = details.parentElement?.closest('details') ?? null) {
+    details.open = true;
+  }
   if (element instanceof HTMLFieldSetElement) {
     const target =
       element.querySelector<HTMLInputElement>('input:checked') ??

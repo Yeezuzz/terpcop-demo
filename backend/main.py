@@ -16,11 +16,11 @@ from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from catalog_commerce import (
-    LISTING_SELECT,
     ListingCreate,
     catalog_listing,
     catalog_row,
     edit_listing,
+    listing_select,
     profile_id,
     publish,
 )
@@ -338,7 +338,7 @@ async def list_listings(
     try:
         result = await session.execute(
             text(
-                LISTING_SELECT
+                await listing_select(session)
                 + f" {where_clause} ORDER BY l.created_at DESC, l.id DESC"
             ),
             params,
@@ -353,7 +353,7 @@ async def list_user_listings(user_id: int, session: CatalogSession):
     try:
         result = await session.execute(
             text(
-                LISTING_SELECT
+                await listing_select(session)
                 + " WHERE l.seller_id=:user_id ORDER BY l.created_at DESC, l.id DESC"
             ),
             {"user_id": user_id},

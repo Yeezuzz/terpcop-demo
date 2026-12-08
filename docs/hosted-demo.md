@@ -8,9 +8,11 @@ Use the Supabase project named **TerpCop DB**. Confirm its project ref in Dashbo
 2. Confirm the versioned [backend handoff](../backend/HANDOFF.md) and verify grants, row-level security and the restricted `marketplace_api` login. Provide one approved demo seller and two buyers with linked `public."Users".auth_user_id` profiles. Confirm who may create the dedicated rehearsal listing in this shared project.
 3. Share the project URL and publishable key, and provide the restricted Postgres session-pooler URL through the team’s private credential channel. Keep the password and any privileged keys out of Git and shared notes. If a connection password or privileged key appeared in the shared doc, rotate it.
 
-## Published photos · required before starting this version
+## Published photos
 
-1. Jason should apply [the photo batch migration](../supabase/migrations/20261207010000_listing_photos.sql) once after the commerce bridge. Catalog reads join this table, so migrate before switching FastAPI. No existing listing is rewritten.
+Nihal owns listing photo uploads and verifies this setup.
+
+1. Apply [the photo batch migration](../supabase/migrations/20261207010000_listing_photos.sql) once after the commerce bridge. Until the migration runs, catalog pages show the existing listings with placeholder images. Photo publishing requires the migration, bucket and backend key.
 2. In Dashboard → Storage, create or verify a **public** bucket named `listing-photos`. Limit it to `image/jpeg` and **524288 bytes** per object. Anyone with a product URL can view the image. Leave Storage RLS enabled. Add **no** browser write or list policies. Check existing policies on `storage.objects` for broad grants that would let anon or authenticated users insert, update, delete or list this bucket. Restrict those policies to their intended buckets before use. See [Supabase Storage access control](https://supabase.com/docs/guides/storage/security/access-control).
 3. Set a project secret API key in **backend/.env only**. FastAPI uses it exclusively for server-generated Storage paths. Keep the restricted database login and browser publishable key unchanged. Never send the secret to Vite. No paid image transformations or extra services are required. Monitor Storage and egress in Usage and stay within the [free allowance](https://supabase.com/pricing).
 4. Verify anonymous and signed-in direct uploads are denied. In Sell, add two photos, move the second earlier, and publish a clearly labeled rehearsal item. In a separate session, check Home and the detail gallery after refresh. A listing without photos should still have a placeholder. Existing PATCH does not attach photos retroactively.

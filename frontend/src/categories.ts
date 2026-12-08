@@ -1,11 +1,11 @@
-import { CATEGORY_GROUPS } from './types';
+import { CATEGORY_GROUPS, type Listing } from './types';
 
 // Buyer-facing category groups, derived from the seller form's
 // CATEGORY_GROUPS so both sides share one list.
 export type CategoryGroupName = keyof typeof CATEGORY_GROUPS;
 
 export interface CategoryGroup {
-  name: CategoryGroupName;
+  name: CategoryGroupName | 'Furniture' | 'Textbooks';
   slug: string;
 }
 
@@ -17,9 +17,42 @@ export function slugForGroup(name: string): string {
     .replace(/^-|-$/g, '');
 }
 
-export const CATEGORY_GROUP_LIST: CategoryGroup[] = (
+const sellerGroups = (
   Object.keys(CATEGORY_GROUPS) as CategoryGroupName[]
 ).map((name) => ({ name, slug: slugForGroup(name) }));
+
+// Keep the broad seller groups and their existing URLs alongside campus shortcuts.
+export const CATEGORY_GROUP_LIST: CategoryGroup[] = [
+  { name: 'Furniture', slug: 'furniture' },
+  { name: 'Textbooks', slug: 'textbooks' },
+  { name: 'Electronics', slug: slugForGroup('Electronics') },
+  { name: 'Clothing & Accessories', slug: slugForGroup('Clothing & Accessories') },
+  ...sellerGroups.filter(({ name }) => name !== 'Electronics' && name !== 'Clothing & Accessories'),
+];
+
+export function categoryLabel(group: CategoryGroup | null): string {
+  if (!group) return 'For You';
+  return group.name === 'Clothing & Accessories' ? 'Clothing' : group.name;
+}
+
+export function categorySearch(params: URLSearchParams, group: CategoryGroup | null): string {
+  const next = new URLSearchParams(params);
+  if (group) next.set('category', group.slug);
+  else next.delete('category');
+  return next.toString();
+}
+
+export function matchesCategory(listing: Listing, group: CategoryGroup): boolean {
+  const category = listing.category.trim().toLowerCase();
+  if (group.name === 'Furniture') return category === 'furniture';
+  if (group.name === 'Textbooks') {
+    // Newer sellers share a books/music/movies category. Only surface their
+    // course books here when the listing actually identifies them as such.
+    return category === 'textbooks' || (category === 'books, movies & music'
+      && /\b(text\s?books?|course\s?(books?|packs?|readers?))\b/i.test(`${listing.title} ${listing.description}`));
+  }
+  return groupForCategory(category) === group.name;
+}
 
 // Older catalog and seed values that predate the grouped seller categories.
 const LEGACY_GROUPS: Record<string, CategoryGroupName> = {
@@ -38,7 +71,7 @@ const LEGACY_GROUPS: Record<string, CategoryGroupName> = {
 };
 
 const GROUP_BY_VALUE = new Map<string, CategoryGroupName>();
-for (const group of CATEGORY_GROUP_LIST) {
+for (const group of sellerGroups) {
   for (const category of CATEGORY_GROUPS[group.name]) {
     GROUP_BY_VALUE.set(category.toLowerCase(), group.name);
   }

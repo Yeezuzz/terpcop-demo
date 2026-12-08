@@ -18,6 +18,7 @@ from catalog_commerce import (
     PHOTO_BUCKET,
     ListingCreate,
     catalog_listing,
+    has_photo_batches,
     photo_paths,
     publish,
 )
@@ -110,6 +111,8 @@ async def remove_pending(session, batch=None):
     # Recheck under a lock even on an ambiguous COMMIT error. Never remove a
     # published batch. A failed Storage DELETE leaves the row for the next sweep.
     async with session.begin():
+        if not await has_photo_batches(session):
+            return
         rows = await session.execute(
             text("""SELECT id, photo_count FROM commerce.photo_batches
                 WHERE listing_id IS NULL AND
@@ -143,6 +146,8 @@ async def publish_gallery(session, caller, listing, draft, images):
     storage_key()
     params = {"seller": caller, "draft": draft, "count": len(images)}
     async with session.begin():
+        if not await has_photo_batches(session):
+            fail(503, "Photo storage setup is incomplete. Your draft is still here.")
         batch = await session.scalar(
             text("""INSERT INTO commerce.photo_batches
             (seller_id, draft_id, photo_count) VALUES (:seller, :draft, :count)

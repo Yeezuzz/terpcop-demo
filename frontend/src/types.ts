@@ -150,7 +150,6 @@ export interface DraftFacts {
   color: string;
   size: string;
   yearsOwned: string;
-  originalPrice: string;
 }
 
 export interface LivePriceInput {
@@ -170,7 +169,7 @@ export interface LivePriceQuote {
   lowCents: number | null;
   highCents: number | null;
   sampleCount: number;
-  basis: Exclude<ComparablePriceType, 'new retail'> | null;
+  basis: ComparablePriceType | null;
   checkedOn: string;
   wearExplanation: string;
   limitation: string | null;

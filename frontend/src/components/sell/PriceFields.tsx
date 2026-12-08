@@ -113,35 +113,6 @@ export default function PriceFields({
         </div>
       </fieldset>
 
-      {showSuggestion && (
-        <div className="sell-suggestion" aria-live="polite">
-          <SuggestionLine suggestion={suggestion} loading={suggestionLoading} />
-          {!suggestionLoading && samples.length > 0 && (
-            <details className="sell-samples">
-              <summary>
-                Show the {samples.length} sample{' '}
-                {samples.length === 1 ? 'listing' : 'listings'}
-              </summary>
-              <ul className="sell-samples__list">
-                {samples.map(({ listing, auction }) => (
-                  <li className="sell-sample" key={listing.id}>
-                    <ListingPhoto listing={listing} className="sell-sample__photo" />
-                    <span className="sell-sample__title">{listing.title}</span>
-                    <span className="sell-sample__meta">
-                      <SizeBadge size={listing.size} />
-                      <span>{listingPriceText(listing, auction)}</span>
-                      {listing.status !== 'active' && (
-                        <span className="muted">({listing.status})</span>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </div>
-      )}
-
       <div className="sell-grid">
         <SellField
           name="price"
@@ -174,6 +145,35 @@ export default function PriceFields({
           </div>
         )}
       </div>
+
+      {showSuggestion && (
+        <div className="sell-suggestion" aria-live="polite">
+          <SuggestionLine suggestion={suggestion} loading={suggestionLoading} />
+          {!suggestionLoading && samples.length > 0 && (
+            <details className="sell-samples">
+              <summary>
+                Show the {samples.length} sample{' '}
+                {samples.length === 1 ? 'listing' : 'listings'}
+              </summary>
+              <ul className="sell-samples__list">
+                {samples.map(({ listing, auction }) => (
+                  <li className="sell-sample" key={listing.id}>
+                    <ListingPhoto listing={listing} className="sell-sample__photo" />
+                    <span className="sell-sample__title">{listing.title}</span>
+                    <span className="sell-sample__meta">
+                      <SizeBadge size={listing.size} />
+                      <span>{listingPriceText(listing, auction)}</span>
+                      {listing.status !== 'active' && (
+                        <span className="muted">({listing.status})</span>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
 
       {values.mode === 'auction' && (
         <fieldset

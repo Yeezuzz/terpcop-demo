@@ -72,12 +72,14 @@ export function signOutDemo(): void {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
-export function getProfile(id: UserId): Profile {
-  if (isLiveDemo) {
-    const current = getLiveSession()?.profile;
-    return current?.id === id ? current : { id, name: 'Campus member', roleLabel: '' };
-  }
+export function getPublicProfile(id: UserId): Profile {
+  if (isLiveDemo) return { id, name: 'Campus member', roleLabel: '' };
   return PROFILES.find((profile) => profile.id === id) ?? { ...UNKNOWN_PROFILE, id };
+}
+
+export function getProfile(id: UserId): Profile {
+  const current = isLiveDemo ? getLiveSession()?.profile : undefined;
+  return current?.id === id ? current : getPublicProfile(id);
 }
 
 export function getCurrentUserId(): UserId {

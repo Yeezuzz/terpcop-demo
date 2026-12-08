@@ -1,0 +1,76 @@
+.shelf {
+  position: absolute;
+  right: 0;
+  top: 48%;
+  transform: translateY(-50%);
+  width: min(54%, calc((var(--hero-height) - var(--topbar-height) - 56px) * 1.06));
+  aspect-ratio: 584 / 550;
+  isolation: isolate;
+}
+.shelf__drawing { display: block; width: 100%; height: 100%; pointer-events: none; }
+.shelf-object { fill: #363731; stroke: #34352e; stroke-width: 1.6; }
+.shelf-detail { fill: none; stroke-width: .8; }
+.shelf-shadow { fill: #35382d; opacity: .09; stroke: none; }
+.shelf__link {
+  position: absolute;
+  display: block;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  border-radius: 12px;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+.shelf__marker {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: grid;
+  place-content: center;
+  width: clamp(19px, 1.6vw, 24px);
+  aspect-ratio: 1;
+  border: 1px solid #5b5d54;
+  border-radius: 50%;
+  background: white;
+  color: var(--color-text);
+  font: 600 14px/1 var(--font-sans);
+}
+.shelf__link[data-category='clothing-and-accessories'] .shelf__marker { top: 26%; }
+.shelf__label {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  padding: 5px 10px 6px;
+  border-radius: 5px;
+  color: #fff;
+  background: var(--color-text);
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.shelf__link:focus-visible { outline: 2px solid var(--color-text); box-shadow: none; z-index: 1; }
+.shelf__link:focus-visible .shelf__label { opacity: 1; }
+.shelf__link:focus-visible .shelf__marker { background: var(--color-primary); }
+@media (hover: hover) {
+  .shelf__link:hover { z-index: 1; }
+  .shelf__link:hover .shelf__label { opacity: 1; }
+  .shelf__link:hover .shelf__marker { background: var(--color-primary); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shelf-arrival { animation: shelf-appear 200ms ease-out; }
+  @keyframes shelf-appear { from { opacity: 0; } to { opacity: 1; } }
+}
+@media (max-width: 700px) {
+  .shelf {
+    top: calc((var(--mobile-art-start) + 100% - 62px) / 2);
+    right: 50%;
+    width: min(calc(100% + 18px), calc((var(--hero-height) - var(--topbar-height) - var(--mobile-art-start) - 62px) * 1.06));
+    transform: translate(50%, -50%);
+  }
+  .shelf-object { transform: scale(1.06); stroke-width: 1.85; }
+  .shelf__label { font-size: .8rem; }
+  .shelf__link[data-category='textbooks'] .shelf__label,
+  .shelf__link[data-category='clothing-and-accessories'] .shelf__label { left: 0; right: auto; }
+}

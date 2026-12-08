@@ -1,4 +1,4 @@
-import { groupForCategory, type CategoryGroup } from './categories';
+import { matchesCategory, type CategoryGroup } from './categories';
 import type { ListingSummary } from './types';
 
 const HOUR = 60 * 60 * 1000;
@@ -10,7 +10,7 @@ function amount({ listing, auction }: ListingSummary) {
 export function browseListings(rows: ListingSummary[], category: CategoryGroup | null, sort: string, now: number) {
   // Keep ended listings reachable for participants who still need to finalize.
   const items = rows.filter(({ listing }) => listing.status === 'active'
-    && (!category || groupForCategory(listing.category) === category.name));
+    && (!category || matchesCategory(listing, category)));
   if (sort === 'low' || sort === 'high') {
     items.sort((a, b) => (amount(a) - amount(b)) * (sort === 'low' ? 1 : -1));
   }

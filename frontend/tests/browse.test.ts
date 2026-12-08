@@ -42,3 +42,16 @@ test('price ordering, category changes and filters keep the source intact', () =
   expect(browseListings(rows, groupForSlug('electronics'), '', now).items).toEqual([item]);
   expect(rows).toEqual([item, free]);
 });
+
+test('campus shortcuts include legacy and current listings and keep broad groups available', () => {
+  const rows: ListingSummary[] = createSeed(new Date(now)).listings.map((listing) => ({ listing, auction: null }));
+  const legacy = { listing: { ...base, category: 'Textbooks', title: 'Calculus, fifth edition' }, auction: null };
+  const album = { listing: { ...base, category: 'Books, Movies & Music', title: 'Vinyl record' }, auction: null };
+  const catalog = [...rows, legacy, album];
+  const titles = (slug: string) => browseListings(catalog, groupForSlug(slug), '', now).items.map(({ listing }) => listing.title);
+
+  expect(titles('textbooks')).toEqual(['CMSC131 textbook bundle', 'Calculus, fifth edition']);
+  expect(titles('furniture')).toEqual(['Bean bag chair']);
+  expect(titles('entertainment')).toContain('Vinyl record');
+  expect(titles('home-and-garden')).toContain('Desk lamp with USB port');
+});

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { PROFILES, setCurrentUser, useCurrentUser } from '../session';
 import type { UserId } from '../types';
 import './pickups/user-switcher.css';
@@ -12,7 +13,7 @@ export default function UserSwitcher() {
   const [announcement, setAnnouncement] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const itemRefs = useRef<(HTMLElement | null)[]>([]);
   const menuId = useId();
 
   // Focus the acting user's item when the menu opens.
@@ -56,8 +57,8 @@ export default function UserSwitcher() {
   }
 
   function handleMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const items = itemRefs.current.filter((item): item is HTMLButtonElement => item !== null);
-    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const items = itemRefs.current.filter((item): item is HTMLElement => item !== null);
+    const current = items.indexOf(document.activeElement as HTMLElement);
     let next: number;
 
     switch (event.key) {
@@ -95,6 +96,7 @@ export default function UserSwitcher() {
         ref={triggerRef}
         type="button"
         className="user-switcher__trigger"
+        aria-label={`Demo accounts, acting as ${user.name}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -104,24 +106,6 @@ export default function UserSwitcher() {
         <span className="user-switcher__avatar" aria-hidden="true">
           {user.name.charAt(0)}
         </span>
-        <span className="user-switcher__text">
-          <span className="user-switcher__caption">Demo accounts</span>
-          <span className="user-switcher__current">
-            <span className="visually-hidden">, acting as </span>
-            {user.name}
-            <span aria-hidden="true"> · </span>
-            <span className="visually-hidden">, </span>
-            {user.roleLabel}
-          </span>
-        </span>
-        <svg
-          className="user-switcher__caret"
-          viewBox="0 0 12 12"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path d="M2.5 4.5L6 8l3.5-3.5" />
-        </svg>
       </button>
 
       {open && (
@@ -165,6 +149,9 @@ export default function UserSwitcher() {
               </button>
             );
           })}
+          <Link to="/pickups" role="menuitem" tabIndex={-1} className="user-switcher__item"
+            ref={(element) => { itemRefs.current[PROFILES.length] = element; }}
+            onClick={() => setOpen(false)}>My pickups</Link>
         </div>
       )}
 

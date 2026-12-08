@@ -1,4 +1,5 @@
 import { useRef, type ChangeEvent } from 'react';
+import SellerShelf from './SellerShelf';
 import { PHOTO_LIMIT, type useListingPhotos } from './useListingPhotos';
 import { describedBy, errorId, fieldId } from './sellForm';
 
@@ -24,8 +25,15 @@ export default function PhotoPicker({ gallery, error, disabled, onAdd }: PhotoPi
 
   return (
     <div className="sell-photo">
-      <strong>Photos · {photos.length}/{PHOTO_LIMIT}</strong>
-      <div className="sell-photo-grid">
+      {photos.length > 0 && <strong>Photos · {photos.length}/{PHOTO_LIMIT}</strong>}
+      <div className={photos.length ? 'sell-photo-grid' : 'sell-photo-stage'}
+        onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
+        onDrop={(event) => {
+          if (!event.dataTransfer.files.length) return;
+          event.preventDefault();
+          if (!disabled) onAdd(Array.from(event.dataTransfer.files));
+        }}>
+        {!photos.length && <SellerShelf lamp />}
         {photos.map((photo, i) => (
           <div className="sell-thumb" key={photo.id} draggable={!disabled && !!photo.url}
             onDragStart={(event) => {
@@ -51,28 +59,15 @@ export default function PhotoPicker({ gallery, error, disabled, onAdd }: PhotoPi
               onClick={() => gallery.remove(photo.id)}>×</button>
           </div>
         ))}
-        <input id={fieldId('photos')} type="file" accept="image/*" multiple
-          className="sell-photo__input visually-hidden"
-          aria-invalid={!!message} aria-describedby={describedBy('photo-hint', message && errorId('photos'))}
-          onChange={addSelection} />
-        <label htmlFor={fieldId('photos')} className="sell-add-photo"
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => {
-            event.preventDefault();
-            if (!disabled && event.dataTransfer.files.length) onAdd(Array.from(event.dataTransfer.files));
-          }}>
-          <span aria-hidden="true">+</span>Add photo
-        </label>
-        <input id="sell-camera" type="file" accept="image/*" capture="environment"
-          className="sell-photo__input visually-hidden"
-          onChange={addSelection} />
-        <label htmlFor="sell-camera" className="sell-add-photo">
-          <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-            <path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10H2V9a2 2 0 0 1 2-2Z" />
-            <circle cx="12" cy="13" r="4" />
-          </svg>
-          Take photo
-        </label>
+        <div className="sell-photo-actions">
+          <input id={fieldId('photos')} type="file" accept="image/*" multiple
+            className="sell-photo__input visually-hidden"
+            aria-invalid={!!message} aria-describedby={describedBy('photo-hint', message && errorId('photos'))}
+            onChange={addSelection} />
+          <label htmlFor={fieldId('photos')} className="sell-add-photo">
+            <span aria-hidden="true">+</span>Add photos
+          </label>
+        </div>
       </div>
       <p className="field-hint" id="photo-hint">The first photo is your cover. Add or drop up to 10 images.</p>
       {photos.length > 1 && selected && (
@@ -82,6 +77,7 @@ export default function PhotoPicker({ gallery, error, disabled, onAdd }: PhotoPi
             onClick={() => move(selected.id, photos[position - 1].id)}>Move earlier</button>
           <button type="button" disabled={position === photos.length - 1}
             onClick={() => move(selected.id, photos[position + 1].id)}>Move later</button>
+          {position > 0 && <button type="button" onClick={() => move(selected.id, photos[0].id)}>Make cover</button>}
         </div>
       )}
       {message && <p className="field-error" id={errorId('photos')} role="alert">{message}</p>}

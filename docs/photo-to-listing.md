@@ -15,8 +15,8 @@ Run FastAPI and Vite as described in the [hosted demo guide](hosted-demo.md), or
 
 ## Water bottle demo
 
-1. Sign in as the seller. In Sell, use **Take photo** or **Add photo**. Show the bottle and its label clearly in the cover photo. Include the capacity or model marking if it might distinguish variants.
-2. Enter known wear, select the actual condition, and check the confirmation box. Choose **Generate listing**. A single cover photo is enough. Review the **Gemini draft**, item details, and the separate **Condition and wear** section. Add or correct any information the photo could not establish.
+1. Sign in as the seller. In Sell, choose **Add photos**. Show the bottle and its label clearly in the cover photo. Include the capacity or model marking if it might distinguish variants.
+2. Select the condition and enter any known damage, or “None” if there is none. Choose **Generate listing**. A single cover photo is enough. Review the **Gemini draft**, item details, and the separate **Condition and wear** section. Add or correct any information the photo could not establish.
 3. Confirm the model and capacity if you can read them from the item. For the no-cost demo, enter a manual asking price. When using a project that supports grounded pricing, open a cited product or listing page to confirm the matching variant, condition, and price.
 4. When a grounded estimate is available, **Use price** copies it to the editable fixed asking price. An auction keeps its seller-set starting bid. **Refresh pricing** checks only the price and keeps draft edits.
 5. Set a public campus pickup window, review and publish through the normal Sell flow. Publishing saves the ordered gallery to [Supabase Storage](hosted-demo.md#published-photos--required-before-starting-this-version). The first image is the cover. Publish dedicated rehearsal data only on an authorized project.
@@ -25,9 +25,9 @@ If the image or provider fails, the seller can retry, enter details manually, or
 
 ## What the estimate means
 
-FastAPI uses a structured image call first. A separate pricing call uses Google Search and URL Context. Price rows count only when a citation spans the matching item, price, price type and date and Google reports successfully retrieving the same product or offer page. The filter requires matching identity terms and condition, drops duplicate offers, and rejects stale or unsupported claims. A recent sale is within 90 days. Asking and retail pages must show an active offer on the checked UTC date.
+FastAPI uses a structured image call first. A separate pricing call uses Google Search and URL Context. Price rows count only when a citation spans the matching item, price, price type and date and Google reports successfully retrieving the same product or offer page. The filter requires the exact model and variant, drops duplicate offers, and accepts in-stock new retail prices checked on the current UTC date.
 
-The recommendation is the median of at least two matching used sold prices, rounded to the nearest whole dollar. If that sample is too small, use at least two matching current used asking prices instead. Sold and asking samples stay separate. The range is the minimum and maximum of the group used for the estimate. New retail appears as a separate reference. There is no guessed wear discount. The confirmed condition selects the comparable condition and the seller's wear details guide the search.
+One verified retail offer is enough. With multiple offers, the route uses their median. The editable asking-price suggestion uses 90% of retail for new, 75% for like new, 60% for good, and 40% for fair, rounded to a whole dollar with a $1 minimum. These are TerpCop defaults. Sellers can adjust for specific damage. If the lookup cannot verify a match, they can enter a price manually.
 
 A citation records the provider's evidence for a claim. Prices and availability can change after it was checked. An unsupported or uncertain match leaves the estimate blank. Sellers set the amount that is published.
 

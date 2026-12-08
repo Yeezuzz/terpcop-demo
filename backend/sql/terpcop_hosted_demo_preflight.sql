@@ -3,7 +3,7 @@
 WITH required(name) AS (
     VALUES ('public."Users"'), ('public."Listings"'), ('public."DirectOffers"'),
            ('private.public_profiles'), ('commerce.listings'), ('commerce.auctions'),
-           ('commerce.bids'), ('commerce.purchases')
+           ('commerce.bids'), ('commerce.purchases'), ('commerce.photo_batches')
 )
 SELECT name AS relation, to_regclass(name) IS NOT NULL AS present
 FROM required

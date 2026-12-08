@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { getListing } from '../api/client';
 import { buttonClassName } from '../components/buttonStyles';
 import Button from '../components/Button';
+import ListingFacts from '../components/listing/ListingFacts';
 import ListingGallery from '../components/ListingGallery';
 import PageHeader from '../components/PageHeader';
 import Price from '../components/Price';
@@ -12,7 +13,7 @@ import StatusPill from '../components/StatusPill';
 import BidPanel from '../components/listing/BidPanel';
 import ClaimPanel from '../components/listing/ClaimPanel';
 import '../components/listing/listing.css';
-import { formatDropDate, formatMoney, formatWindow } from '../format';
+import { capitalize, formatDropDate, formatMoney, formatWindow } from '../format';
 import { useCurrentUser } from '../session';
 import { signInHref } from '../signInRedirect';
 import { ApiError, type ListingDetails } from '../types';
@@ -27,10 +28,6 @@ const MODE_LABELS = {
   fixed: 'Fixed price',
   auction: 'Auction',
 } as const;
-
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
 
 export default function ListingPage() {
   const { listingId = '' } = useParams();
@@ -116,7 +113,7 @@ export default function ListingPage() {
 
   return (
     <div className="container listing-page">
-      <Link className="back-market" to={location.state?.browse ?? '/'}>← Back to marketplace</Link>
+      <Link className="back-market" to={location.state?.browse ?? '/'} state={{ browseKey: location.state?.browseKey }}>← Back to marketplace</Link>
       <div className="listing-page-layout">
         <div className="listing-page-head">
           <PageHeader eyebrow={eyebrow} title={listing.title} />
@@ -138,19 +135,8 @@ export default function ListingPage() {
         </div>
 
         <div className="listing-page-facts">
-          {listing.description && <div><h2>About this item</h2>
-            <p className="listing-page-description">{listing.description}</p></div>}
-          <dl className="listing-page-dl">
-            <div>
-              <dt>Seller</dt>
-              <dd>{seller.name}</dd>
-            </div>
-            <div>
-              <dt>Campus pickup</dt>
-              <dd>{listing.pickupLocation || 'Location and time shared only with the buyer and seller.'}</dd>
-              {listing.pickupWindowStart && <dd>{pickupWindow}</dd>}
-            </div>
-          </dl>
+          <ListingFacts description={listing.description} sellerName={seller.name}
+            pickupLocation={listing.pickupLocation || null} pickupWindow={listing.pickupWindowStart && pickupWindow} />
           <p className="listing-page-footnote muted">Meet in a public place on campus. {listing.mode !== 'free' && 'Pay in person at pickup.'}</p>
         </div>
 

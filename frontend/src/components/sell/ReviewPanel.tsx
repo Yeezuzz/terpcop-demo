@@ -1,11 +1,11 @@
-import { formatMoney, formatWindow } from '../../format';
+import { formatMoney } from '../../format';
 import { isLiveDemo } from '../../api/mode';
 import type { Drop } from '../../types';
 import Button from '../Button';
 import {
   DURATION_OPTIONS,
   MODE_OPTIONS,
-  parseLocalInput,
+  draftPickupWindow,
   parsePrice,
   listingDescription,
   type SellFormValues,
@@ -35,8 +35,6 @@ export default function ReviewPanel({
   const modeLabel = MODE_OPTIONS.find((option) => option.mode === values.mode)?.label ?? '';
   const price = parsePrice(priceText);
   const duration = DURATION_OPTIONS.find((option) => option.minutes === values.durationMinutes);
-  const start = parseLocalInput(values.pickupWindowStart);
-  const end = parseLocalInput(values.pickupWindowEnd);
 
   const amount = price !== null ? formatMoney(price) : 'Not set';
   const priceLine = values.mode === 'auction' ? `Starting bid ${amount}` : amount;
@@ -79,9 +77,9 @@ export default function ReviewPanel({
         <div>
           <dt>Pickup</dt>
           <dd>
-            {values.pickupLocation || 'Spot not set'}
+            {values.pickupLocation.trim() || 'Spot not set'}
             <br />
-            {start && end ? formatWindow(start.toISOString(), end.toISOString()) : 'Time not set'}
+            {draftPickupWindow(values) ?? 'Time not set'}
           </dd>
         </div>
       </dl>

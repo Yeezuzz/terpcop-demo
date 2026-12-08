@@ -232,7 +232,7 @@
 .listing-card:hover .listing-card__title { text-decoration: underline; }
 .listing-card > .listing-photo {
   aspect-ratio: 1;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   margin-bottom: 8px;
 }
 @media (max-width: 700px) {
@@ -263,7 +263,7 @@
 /* Neutral grey panel with a small item icon (no photo, or it failed). */
 .listing-photo__placeholder--icon {
   background: var(--color-surface-muted);
-  color: #6b6b6b;
+  color: var(--placeholder-ink);
 }
 
 /* ---- Countdown ---- */
@@ -329,6 +329,8 @@
   flex-wrap: wrap;
 }
 
+.gallery-stage { position: relative; }
+.gallery-image { touch-action: pan-y pinch-zoom; }
 .listing-gallery img { object-fit: contain; }
 
 .gallery-controls {

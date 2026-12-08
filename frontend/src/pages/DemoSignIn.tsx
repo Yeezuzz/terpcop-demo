@@ -37,7 +37,7 @@ export default function DemoSignIn() {
     <div className="sign-in">
       <div className="sign-in__card">
         <aside className="sign-in__brand">
-          <p className="sign-in__wordmark">TerpCop</p>
+          <p className="sign-in__wordmark wordmark">Terp<span>Cop</span></p>
           <span className="sign-in__rule" aria-hidden="true" />
           <p className="sign-in__tagline">The UMD student marketplace.</p>
           <ul className="sign-in__points">

@@ -21,7 +21,7 @@ type Action =
   | { type: 'remove'; id: string; error?: string }
   | { type: 'move'; id: string; target: string };
 
-function update(state: Collection, action: Action): Collection {
+export function listingPhotoReducer(state: Collection, action: Action): Collection {
   switch (action.type) {
     case 'add': {
       const available = PHOTO_LIMIT - state.photos.length;
@@ -41,7 +41,12 @@ function update(state: Collection, action: Action): Collection {
       };
     case 'remove': {
       const photos = state.photos.filter((photo) => photo.id !== action.id);
-      const selectedId = action.id === state.selectedId ? photos.find((photo) => photo.url)?.id ?? null : state.selectedId;
+      let selectedId = state.selectedId;
+      if (action.id === selectedId) {
+        const ready = state.photos.filter((photo) => photo.url);
+        const index = ready.findIndex((photo) => photo.id === selectedId);
+        selectedId = ready[index + 1]?.id ?? ready[index - 1]?.id ?? null;
+      }
       return {
         photos, selectedId,
         error: action.error ? [state.error, action.error].filter(Boolean).join(' ') : '',
@@ -61,7 +66,7 @@ function update(state: Collection, action: Action): Collection {
 
 export function useListingPhotos() {
   const nextId = useRef(0);
-  const [{ photos, error, selectedId }, dispatch] = useReducer(update, { photos: [], error: '', selectedId: null });
+  const [{ photos, error, selectedId }, dispatch] = useReducer(listingPhotoReducer, { photos: [], error: '', selectedId: null });
   const ready = photos.filter((photo): photo is SellerPhoto & { url: string } => photo.url !== null);
   const selectedIndex = Math.max(0, ready.findIndex((p) => p.id === selectedId));
   const pending = photos.find((photo) => photo.url === null);

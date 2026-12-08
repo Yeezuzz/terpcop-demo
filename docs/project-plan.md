@@ -1,6 +1,6 @@
 # TerpCop project brief and working plan
 
-Updated December 5, 2026. Start here for planning and coding in `terpcop-demo`.
+Updated December 7, 2026. Start here for planning and coding in `terpcop-demo`.
 This is a condensed handoff, not a transcript or proof of hosted deployment.
 Keep current decisions here so future work needs only the relevant source files.
 
@@ -12,29 +12,37 @@ The photo-first frontend branch builds on the published-photo branch. Search, ca
 
 The photo branch connects Sell, Home and detail through ordered public Supabase Storage JPEGs. [Hosted setup](hosted-demo.md) requires the photo migration, bucket and server-only secret before rollout. Verified on disposable Supabase. Hosted configuration and legacy photo backfill remain separate. Earlier generic-image notes below describe previous builds.
 
+Nihal currently owns listing photo uploads and hosted photo setup. The December 7 read-only check found both the photo batch table and the listing-photos bucket missing. The local backend now loads its Storage writer key. Nihal will verify publication and buyer gallery readback after hosted setup.
+
 ## Hosted demo decision · December 6
 
 Use **TerpCop DB** for hosted Auth and Postgres, with FastAPI and Vite on the presenting laptop. Follow the [hosted demo guide](hosted-demo.md). Jason confirms the project, schema, restricted role, and linked local-to-the-project demo accounts. Wes checks the seller UI, Aathy checks the buyer UI, and Nihal integrates and records a complete three-session run. The earlier disposable browser rehearsal remains evidence for local mode. Hosted readiness still requires its own verification.
 
-## Current handoff · December 5
+## Current handoff · December 6
 
-- GitHub confirms `WesleyLim3` has pull and push permission on [Yeezuzz/terpcop-demo](https://github.com/Yeezuzz/terpcop-demo). At the initial access check, remote `main` pointed to `281580e`. Wes subsequently fast-forwarded `wes/seller-frontend` to `377f3b4` and successfully published it with an upstream at `origin/wes/seller-frontend`.
-- [PR #3](https://github.com/Yeezuzz/terpcop-demo/pull/3) contributed the React UI foundation and [PR #2](https://github.com/Yeezuzz/terpcop-demo/pull/2) contributed the marketplace backend. Both are merged. On main, marketplace actions still use the browser mock. A database ping only checks connectivity.
-- Nihal’s open [PR #4](https://github.com/Yeezuzz/terpcop-demo/pull/4), branch `codex/terpcop-live-demo` at `377f3b4`, connects the existing screens to FastAPI and disposable local Supabase Auth/Postgres. It includes the earlier `4e915fe` mentioned in chat. Use the PR head as the seller review reference while the team decides the merge.
-- Jason reported missing hosted commerce and drop tables and unexpected behavior on his integration branch. In the group chat he asked teammates to avoid pulling `feature/authorizedDelete`. Jason owns hosted schema, profile and role verification. Nihal owns commerce and the combined rehearsal. Aathy owns buyer flows and shared UI. Wes owns the seller experience.
+- **Hosted seller check.** Nihal's [hosted candidate](https://github.com/Yeezuzz/terpcop-demo/blob/0a2e29763fedd6a9b7ce6493b1859e210a13e63a/docs/hosted-demo.md) is `0a2e29763fedd6a9b7ce6493b1859e210a13e63a`. On December 6, the seller flow passed an isolated Chrome mock check for photo preview with a fixture, the labeled saved draft, required fields and publish recovery after a storage error. Wes confirmed the actual offline electronics photo is still needed. Nihal reported hosted Auth settings and the database ping returned 200 while listings returned 500. Jason owns schema, linked accounts and write clearance. Nihal confirms listings and the seller profile before cueing the live auction. Hosted IDs and seller/winner pickup comparison are pending.
+
+- Wes and Aathyanth jointly own the frontend redesign. Agree on a visual direction for the UMD marketplace across browse and sell, including shared listing cards, typography and form controls.
+- Nihal owns AI listing generation. Coordinate the photo input, editable draft fields and failure response with the frontend team. Jason owns Supabase user authentication and will coordinate sign-in, session expiry and profile lookup with them. Nihal now owns listing photo uploads.
+- [PR #4](https://github.com/Yeezuzz/terpcop-demo/pull/4) merged the live demo and [PR #5](https://github.com/Yeezuzz/terpcop-demo/pull/5) merged the seller editor and gallery. Main was at `05b8ec3` at the December 6 check. The agreed presentation pin is `1a70ee4`, with the same files as tested head `377f3b4`. Rehearse the full three-session flow before choosing a newer demo build.
+- The [shared Product plan](https://docs.google.com/document/d/1jP1QpyiuxZ0HEEy0qMOZR9Wy0_-17DrxhFrcytAERHw/edit?tab=t.ozj0qks0a6nl) and the four owner tabs carry the December 6 assignments.
 
 ## Seller frontend
+
+After upload, the seller preview shows the ordered gallery beside the buyer-facing details and stacks them on narrow cards. The viewed photo follows its editor ID through drafts and reordering. Publishing saves the full gallery in order. Gemini receives the first photo. The preview shares the buyer listing’s description and pickup display, including the public campus-member identity and private pickup message in live mode.
+
+The current seller form omits the original purchase price. Live pricing uses verified retail offers for the exact item and adjusts for the condition selected on the form. Sellers can review the sources and edit their asking price. See the [pricing rules](photo-to-listing.md#what-the-estimate-means).
 
 The product is a year-round UMD marketplace for furniture, textbooks, electronics and clothing, with public campus pickup. Drops are optional. Use the existing React/TypeScript components and warm neutral/Maryland red design tokens.
 
 - The [seller working tab](https://docs.google.com/document/d/1jP1QpyiuxZ0HEEy0qMOZR9Wy0_-17DrxhFrcytAERHw/edit?tab=t.47h48f4rpxv4) describes photo preview, years owned, condition, damage, optional original price, editable draft fields, validation, publish confirmation and finding the saved item in browse. It also raises Google sign-in, photo replacement/additions, broader categories, price evidence and custom pickup locations. Treat these notes as planning inputs. The seller tab questions free listings and calls auctions stretch, while the product plan retains free claims and the rehearsed demo centers on an auction.
 - Start with `frontend/src/pages/SellPage.tsx` and `frontend/src/components/sell/`. The local seller editor and gallery behavior are detailed below. Coordinate shared navigation, styling, sessions and API changes with their owners.
-- At the PR head, [the client](https://github.com/Yeezuzz/terpcop-demo/blob/377f3b41aaaf7d210c07aca2aff7ddd37fcfb5ae/frontend/src/api/client.ts) returns a labeled saved draft in live mode, and the seller enters a price. There are zero live price samples. The photo stays in the browser and the published item has a generic image. Live Gemini, comparable pricing and persistent image uploads still need backend ownership and interfaces.
+- At the PR head, [the client](https://github.com/Yeezuzz/terpcop-demo/blob/377f3b41aaaf7d210c07aca2aff7ddd37fcfb5ae/frontend/src/api/client.ts) returns a labeled saved draft in live mode, and the seller enters a price. There are zero live price samples. The photo stays in the browser and the published item has a generic image. Nihal owns the live generation integration. Comparable pricing and persistent image uploads still need owners and interfaces.
 - [The live publish adapter](https://github.com/Yeezuzz/terpcop-demo/blob/377f3b41aaaf7d210c07aca2aff7ddd37fcfb5ae/frontend/src/api/live.ts) sends authenticated `POST /listings` with title, description, category, condition, a decimal asking price, sale mode, auction deadline when applicable, and pickup spot/window. Catalog links use the bigint listing ID. Bids, finalization and participant pickup use the commerce UUID. The proposed mock contract in `docs/api-contract.md` differs from this implementation.
 
 ## Seller editor handoff, December 5
 
-The working tree on `wes/seller-frontend` at `377f3b4` contains the seller update. New listings offer fixed price or auction. Buyers can still browse and claim existing giveaways.
+The seller update was developed on `377f3b4` and merged in PR #5. New listings offer fixed price or auction. Buyers can still browse and claim existing giveaways.
 
 - **Editing and review.** The narrower desktop form sits beside a sticky gallery and listing preview. On phones, the preview sits between editing and the publish action. Manual entry, example drafts, replacement confirmation, editable terms, optional mock drop association, custom pickup and publish recovery continue to use the existing flow.
 - **Photos.** Sellers add 1–10 images individually or in batches. The first is the cover. Dragging or moving the selected photo earlier or later changes the saved order. Thumbnails, individual removal and previous/next navigation share selection. Pending files reserve slots before decoding. The client limits JPEG dimensions and encoded size, releases temporary URLs and reports rejected files. A full browser mock store can still reject publication.
@@ -47,13 +55,13 @@ The working tree on `wes/seller-frontend` at `377f3b4` contains the seller updat
 
 The [shared Product plan](https://docs.google.com/document/d/1jP1QpyiuxZ0HEEy0qMOZR9Wy0_-17DrxhFrcytAERHw/edit?tab=t.ozj0qks0a6nl) schedules Wednesday, December 9 at 7 p.m. ET, with five minutes for pitch/demo and three for Q&A. The Rubric tab lists technical understanding, technical decisions/tradeoffs, UMD fit and presentation. Official submission details and presenter assignments remain open.
 
-PR #4 reports a fresh local three-session rehearsal at `377f3b4`. A seller published a $10 electronics auction from the saved draft, both buyers found it, one equal bid succeeded, and the other buyer saw the new $11 minimum. After expiry the seller and winner saw one shared pickup. The losing buyer was denied access. The PR reports 22 backend checks plus frontend lint and build. The presenting-laptop timed runs are pending. Browser checkout is outside that rehearsal. The backend supports simulated checkout, fixed buys and free claims.
+PR #4 reports a fresh local three-session rehearsal at `377f3b4`. A seller published a $10 electronics auction from the saved draft, both buyers found it, one equal bid succeeded, and the other buyer saw the new $11 minimum. After expiry the seller and winner saw one shared pickup. The losing buyer was denied access. The PR reports 22 backend checks plus frontend lint and build. The team reports two timed cue-throughs. A spoken run on the designated presentation laptop is pending. Browser checkout is outside that rehearsal. The backend supports simulated checkout, fixed buys and free claims.
 
 Use the [presenter checklist](https://github.com/Yeezuzz/terpcop-demo/blob/377f3b41aaaf7d210c07aca2aff7ddd37fcfb5ae/docs/presenter-demo.md) for the reviewed disposable setup. For work in this checkout, follow `AGENTS.md` for hosted database changes and keep credentials server-side. No hosted database check or independent browser rehearsal was performed during this context refresh.
 
 ## Coordination
 
-Use the shared Product plan for scope and the owner tabs for handoffs. The latest [Nihal handoff](https://docs.google.com/document/d/1jP1QpyiuxZ0HEEy0qMOZR9Wy0_-17DrxhFrcytAERHw/edit?tab=t.bppko6didmb7) identifies the tested PR. Jason’s tab records the hosted integration diagnosis. Earlier timelines and `PLANS.md` describe proposals that may differ from the running code. The next seller discussion should decide which seller-tab requests belong in the demo, who owns AI/storage/pricing, and which base to use once PR #4 is reviewed.
+Use the shared Product plan for scope and the owner tabs for handoffs. The latest [Nihal handoff](https://docs.google.com/document/d/1jP1QpyiuxZ0HEEy0qMOZR9Wy0_-17DrxhFrcytAERHw/edit?tab=t.bppko6didmb7) identifies the tested PR. Jason’s tab records the hosted integration diagnosis. Earlier timelines and `PLANS.md` describe proposals that may differ from the running code. Use the December 6 assignments above when older owner notes and plans differ.
 
 ## Source coverage and retention
 

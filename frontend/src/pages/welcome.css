@@ -1,16 +1,15 @@
-/* Landing page (/welcome). Uses the campus tokens from styles/campus.css. */
+/* Public marketplace information. */
 .welcome {
-  background: var(--home-paper);
-  color: var(--home-ink);
+  background: var(--color-bg);
+  color: var(--color-text);
   /* Cancel the shared bottom padding so the last band meets the footer. */
   margin-bottom: calc(-1 * var(--space-7));
 }
 
 /* ---- Hero ---- */
 .welcome-hero {
-  background: var(--home-band);
-  color: var(--home-paper);
-  --focus-ring: var(--home-focus-dark);
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 
 .welcome-hero__inner {
@@ -25,7 +24,7 @@
 
 .welcome-hero__eyebrow {
   margin: 0;
-  color: var(--home-accent);
+  color: var(--color-primary-text);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
   letter-spacing: 0.08em;
@@ -35,16 +34,15 @@
 .welcome-hero__title {
   max-width: 16ch;
   margin: 0;
-  color: var(--home-paper);
+  color: var(--color-text);
   font-size: clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem);
   font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1;
 }
 
-/* Red on near-black is for large display type only. */
 .welcome-hero__accent {
-  color: #ff4d63;
+  color: var(--color-primary-text);
 }
 
 .welcome-hero__rule {
@@ -52,13 +50,13 @@
   width: 4.5rem;
   height: 4px;
   border-radius: 2px;
-  background: var(--home-rule);
+  background: var(--color-primary);
 }
 
 .welcome-hero__lede {
   max-width: 52ch;
   margin: 0;
-  color: rgba(255, 255, 255, 0.82);
+  color: var(--color-text-muted);
   font-size: var(--font-size-lg);
   line-height: 1.5;
 }
@@ -71,14 +69,14 @@
 }
 
 .welcome-hero__secondary {
-  background: var(--home-paper);
-  border-color: var(--home-paper);
-  color: var(--home-ink);
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
 }
 
 .welcome-hero__secondary:hover {
-  background: #ececec;
-  border-color: #ececec;
+  background: var(--color-surface-muted);
+  border-color: var(--color-text);
 }
 
 /* ---- Sections ---- */
@@ -87,11 +85,7 @@
 }
 
 .welcome-section--tint {
-  /* Light engineering grid instead of a flat tint. */
-  background:
-    linear-gradient(rgba(17, 17, 17, 0.05) 1px, transparent 1px) 0 0 / 32px 32px,
-    linear-gradient(90deg, rgba(17, 17, 17, 0.05) 1px, transparent 1px) 0 0 / 32px 32px,
-    #f6f6f6;
+  background: var(--color-bg);
   border-block: 1px solid var(--color-border);
 }
 
@@ -117,7 +111,7 @@
 }
 
 .welcome-section__link {
-  color: var(--home-red-text);
+  color: var(--color-primary-text);
   font-weight: var(--font-weight-bold);
 }
 
@@ -139,7 +133,7 @@
   padding: var(--space-5);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  background: var(--home-paper);
+  background: var(--color-surface);
 }
 
 .welcome-step__icon {
@@ -148,15 +142,15 @@
   width: 2.75rem;
   height: 2.75rem;
   border-radius: var(--radius-sm);
-  background: var(--home-ink);
-  color: var(--home-accent);
+  background: var(--color-surface-muted);
+  color: var(--color-primary-text);
 }
 
 .welcome-step__number {
   position: absolute;
   top: var(--space-4);
   right: var(--space-5);
-  color: var(--home-red-text);
+  color: var(--color-primary-text);
   font-size: var(--font-size-xs);
   line-height: 1;
 }
@@ -185,7 +179,7 @@
 .welcome-featured__skeleton {
   aspect-ratio: 4 / 3;
   border-radius: var(--radius-md);
-  background: rgba(17, 17, 17, 0.06);
+  background: var(--color-surface-muted);
 }
 
 .welcome-featured__note {
@@ -194,7 +188,7 @@
 }
 
 .welcome-featured__note a {
-  color: var(--home-red-text);
+  color: var(--color-primary-text);
   font-weight: var(--font-weight-bold);
 }
 
@@ -216,7 +210,7 @@
 
 .welcome-safety__list li {
   padding-left: var(--space-4);
-  border-left: 3px solid var(--home-red);
+  border-left: 3px solid var(--color-primary);
 }
 
 .welcome-safety__list p {
@@ -234,13 +228,13 @@
   align-self: start;
   padding: var(--space-5);
   border-radius: var(--radius-lg);
-  background: var(--home-ink);
-  color: var(--home-paper);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
 }
 
 .welcome-spots__title {
   margin: 0 0 var(--space-3);
-  color: var(--home-accent);
+  color: var(--color-primary-text);
   font-size: var(--font-size-sm);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -257,7 +251,7 @@
 
 .welcome-spots__list li {
   padding-bottom: var(--space-3);
-  border-bottom: 1px solid #2c2c2c;
+  border-bottom: 1px solid var(--color-border);
   font-weight: var(--font-weight-medium);
 }
 
@@ -268,9 +262,8 @@
 
 /* ---- Closing call to action ---- */
 .welcome-cta {
-  background: var(--home-band);
-  color: var(--home-paper);
-  --focus-ring: var(--home-focus-dark);
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 
 .welcome-cta__inner {
@@ -285,7 +278,7 @@
 
 .welcome-cta__title {
   margin: 0;
-  color: var(--home-paper);
+  color: var(--color-text);
   font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
   font-weight: 700;
   letter-spacing: -0.01em;

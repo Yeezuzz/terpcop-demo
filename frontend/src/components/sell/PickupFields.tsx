@@ -1,8 +1,8 @@
-import { formatWindow } from '../../format';
+import { isLiveDemo } from '../../api/mode';
 import SellField from './SellField';
 import {
   PICKUP_SPOTS,
-  parseLocalInput,
+  draftPickupWindow,
   type FieldErrors,
   type SellFormValues,
 } from './sellForm';
@@ -15,10 +15,7 @@ interface PickupFieldsProps {
 
 // Public campus pickup spot and a time window.
 export default function PickupFields({ values, errors, onChange }: PickupFieldsProps) {
-  const start = parseLocalInput(values.pickupWindowStart);
-  const end = parseLocalInput(values.pickupWindowEnd);
-  const windowText =
-    start && end && end > start ? formatWindow(start.toISOString(), end.toISOString()) : null;
+  const pickupSummary = [values.pickupLocation.trim(), draftPickupWindow(values)].filter(Boolean).join(' · ');
 
   return (
     <div className="sell-fields">
@@ -77,7 +74,9 @@ export default function PickupFields({ values, errors, onChange }: PickupFieldsP
             )}
           </SellField>
         </div>
-        {windowText && <p className="field-hint">Buyers will see: {windowText}</p>}
+        {pickupSummary && <p className="field-hint">
+          <strong>{isLiveDemo ? 'Private pickup' : 'Campus pickup'}</strong> · {pickupSummary}
+        </p>}
       </fieldset>
     </div>
   );

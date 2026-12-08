@@ -4,7 +4,7 @@ import asyncio
 import io
 import json
 import re
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import httpx
@@ -86,10 +86,10 @@ def grounded(rows):
 def offer(
     number,
     *,
-    kind="used sold",
-    condition="good",
+    kind="new retail",
+    condition="new",
     amount="15.00",
-    day="2026-12-01",
+    day="2026-12-06",
     identity="Owala FreeSip 24 oz bottle",
     supported=True,
     retrieved=True,
@@ -152,7 +152,9 @@ def test_structured_cover_draft_keeps_seller_facts(client, monkeypatch):
         assert payload["response_format"]["schema"]["properties"]["category"][
             "enum"
         ] == list(CATEGORIES)
-        assert json.loads(payload["input"][0]["text"])["wear"] == "Scuffs on the base"
+        facts = json.loads(payload["input"][0]["text"])
+        assert facts["wear"] == "Scuffs on the base"
+        assert "originalPrice" not in facts
         assert payload["input"][1]["mime_type"] == "image/jpeg"
         return {
             "steps": [
@@ -179,7 +181,15 @@ def test_structured_cover_draft_keeps_seller_facts(client, monkeypatch):
     result = client.post(
         "/drafts",
         files={"photo": ("cover.jpg", image_bytes(), "image/jpeg")},
-        data={"facts": json.dumps({"condition": "good", "wear": "Scuffs on the base"})},
+        data={
+            "facts": json.dumps(
+                {
+                    "condition": "good",
+                    "wear": "Scuffs on the base",
+                    "originalPrice": "999",
+                }
+            )
+        },
     )
     assert result.status_code == 200
     assert result.headers["cache-control"] == "no-store"
@@ -203,7 +213,7 @@ def test_provider_failure_keeps_endpoints_explicit(client, monkeypatch):
     assert "still editable" in price.json()["detail"]["message"]
 
 
-def test_verified_used_sold_rows_take_priority():
+def test_estimate_uses_only_current_verified_retail_offers():
     result = grounded(
         [
             offer(1, amount="17.00"),
@@ -220,73 +230,56 @@ def test_verified_used_sold_rows_take_priority():
             offer(8, amount="24.00", condition="like new"),
             offer(9, amount="26.00", identity="Owala FreeSip 24 oz bottle bundle"),
             offer(10, amount="20.00", url="https://shop.example/search?q=owala"),
-            offer(11, kind="used asking", amount="30.00", day=TODAY.isoformat()),
-            offer(
-                12,
-                kind="new retail",
-                condition="new",
-                amount="40.00",
-                day=TODAY.isoformat(),
-            ),
+            offer(11, kind="used asking", condition="good"),
+            offer(12, kind="used sold", condition="good"),
         ]
     )
     samples = verified_samples(result, ITEM, TODAY)
-    assert [row["cents"] for row in samples] == [1700, 2299, 3000, 4000]
+    assert [row["cents"] for row in samples] == [1700, 2299]
     quote = estimate(samples, ITEM, TODAY, listing_prices.search_suggestions(result))
     assert (quote["amount"], quote["sampleCount"], quote["basis"]) == (
-        20,
+        12,
         2,
-        "used sold",
+        "new retail",
     )
     assert (quote["lowCents"], quote["highCents"]) == (1700, 2299)
     assert len(quote["searchSuggestions"]) == 1
 
 
-def test_wear_refresh_requires_new_matching_evidence():
-    result = grounded(
-        [
-            offer(1),
-            offer(2),
-            offer(
-                3,
-                kind="used asking",
-                condition="fair",
-                amount="8.00",
-                day=TODAY.isoformat(),
-            ),
-            offer(
-                4,
-                kind="used asking",
-                condition="fair",
-                amount="10.00",
-                day=TODAY.isoformat(),
-            ),
-        ]
+@pytest.mark.parametrize(
+    ("condition", "expected"),
+    [("new", 36), ("like new", 30), ("good", 24), ("fair", 16)],
+)
+def test_price_route_uses_a_single_retail_source(
+    client, monkeypatch, condition, expected
+):
+    async def interact(kind, payload, *, timeout):
+        assert kind == "pricing"
+        assert payload["tools"] == [{"type": "google_search"}, {"type": "url_context"}]
+        return grounded(
+            [offer(1, amount="40.00", day=datetime.now(UTC).date().isoformat())]
+        )
+
+    monkeypatch.setattr(listing_prices, "interact", interact)
+    response = client.post(
+        "/price-suggestions", json={**ITEM.model_dump(), "condition": condition}
     )
-    worn = ITEM.model_copy(
-        update={"condition": "fair", "wear": "Dented around the bottom rim"}
+    assert response.status_code == 200
+    quote = response.json()
+    assert quote["amount"] == expected and quote["basis"] == "new retail"
+    assert quote["sampleCount"] == 1 and quote["sources"][0]["cents"] == 4000
+    assert (
+        "$40.00" in quote["wearExplanation"] and condition in quote["wearExplanation"]
     )
-    quote = estimate(verified_samples(result, worn, TODAY), worn, TODAY, [])
-    assert quote["amount"] == 9 and quote["basis"] == "used asking"
-    assert "fair" in quote["wearExplanation"]
 
 
-def test_retail_only_and_incomplete_identity_leave_price_blank(monkeypatch):
+def test_missing_retail_and_incomplete_identity_leave_price_blank(monkeypatch):
     result = grounded(
-        [
-            offer(
-                1,
-                kind="new retail",
-                condition="new",
-                amount="40.00",
-                day=TODAY.isoformat(),
-            ),
-            offer(2, amount="25.00"),
-        ]
+        [offer(1, kind="used sold", condition="good"), offer(2, supported=False)]
     )
     quote = estimate(verified_samples(result, ITEM, TODAY), ITEM, TODAY, [])
-    assert quote["amount"] is None and quote["sampleCount"] == 1
-    assert any(source["type"] == "new retail" for source in quote["sources"])
+    assert quote["amount"] is None and quote["sampleCount"] == 0
+    assert "retail" in quote["limitation"]
 
     async def unexpected(*_args, **_kwargs):
         pytest.fail("Unidentified items must not trigger a paid search")

@@ -69,7 +69,8 @@ class SellerFacts(BaseModel):
     color: Short = ""
     size: Short = ""
     yearsOwned: Short = ""
-    originalPrice: Short = ""
+    # Older seller clients still send this field. Omit it from the Gemini input.
+    originalPrice: Short = Field(default="", exclude=True)
 
 
 class PhotoDraft(BaseModel):
@@ -249,7 +250,7 @@ async def draft_listing(photo: bytes, facts: SellerFacts) -> dict:
                 "Put photo-only marks in visibleWear, not the description. Keep seller-confirmed wear separate. "
                 "For pricingIdentity give only the exact model or ISBN, including brand and any material "
                 "variant, capacity or size, as comma-separated requirements. Leave it empty when uncertain. "
-                "Ask up to four short questions if better photos or missing facts could change the result."
+                "Do not ask what the seller paid. Ask up to four short questions if better photos or missing facts could change the result."
             ),
             "input": [
                 {"type": "text", "text": facts.model_dump_json()},

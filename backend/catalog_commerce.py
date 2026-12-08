@@ -11,16 +11,31 @@ from sqlalchemy import text
 
 from commerce import fail
 
-LISTING_SELECT = """
-    SELECT l.*, p.id AS photo_batch, p.photo_count, c.classification, c.sale_mode, c.price_cents, a.deadline AS auction_deadline
-    FROM public."Listings" AS l
-    LEFT JOIN commerce.photo_batches AS p ON p.listing_id = l.id
-    LEFT JOIN commerce.listings AS c ON c.id = l.commerce_listing_id
-    LEFT JOIN commerce.auctions AS a ON a.listing_id = c.id
-"""
-
-
 PHOTO_BUCKET = "listing-photos"
+
+
+async def has_photo_batches(session):
+    if "has_photo_batches" not in session.info:
+        session.info["has_photo_batches"] = await session.scalar(
+            text("SELECT to_regclass('commerce.photo_batches') IS NOT NULL")
+        )
+    return session.info["has_photo_batches"]
+
+
+async def listing_select(session):
+    photo_columns = "NULL AS photo_batch, NULL AS photo_count"
+    photo_join = ""
+    if await has_photo_batches(session):
+        photo_columns = "p.id AS photo_batch, p.photo_count"
+        photo_join = "LEFT JOIN commerce.photo_batches AS p ON p.listing_id = l.id"
+    return f"""
+        SELECT l.*, {photo_columns}, c.classification, c.sale_mode,
+               c.price_cents, a.deadline AS auction_deadline
+        FROM public."Listings" AS l
+        {photo_join}
+        LEFT JOIN commerce.listings AS c ON c.id = l.commerce_listing_id
+        LEFT JOIN commerce.auctions AS a ON a.listing_id = c.id
+    """
 
 
 def photo_paths(batch, count):
@@ -137,7 +152,8 @@ async def catalog_listing(session, listing_id):
     row = (
         (
             await session.execute(
-                text(LISTING_SELECT + " WHERE l.id=:id"), {"id": listing_id}
+                text(await listing_select(session) + " WHERE l.id=:id"),
+                {"id": listing_id},
             )
         )
         .mappings()
