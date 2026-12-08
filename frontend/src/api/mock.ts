@@ -336,8 +336,8 @@ function validatePublish(input: PublishListingInput): Record<string, string> {
     }
   }
   if (input.mode === 'auction') {
-    if (!input.durationMinutes || input.durationMinutes < 1) {
-      fields.durationMinutes = 'Pick an auction length.';
+    if (input.durationSeconds === null || !Number.isInteger(input.durationSeconds) || input.durationSeconds < 1) {
+      fields.auctionMinutes = 'Pick an auction length.';
     }
   }
   if (!input.pickupLocation.trim()) fields.pickupLocation = 'Pick a campus pickup spot.';
@@ -385,7 +385,7 @@ export async function publishListing(
     db.auctions.push({
       listingId: listing.id,
       startingPrice: input.price ?? 1,
-      deadline: new Date(Date.now() + (input.durationMinutes ?? 60) * 60_000).toISOString(),
+      deadline: new Date(Date.now() + (input.durationSeconds ?? 0) * 1000).toISOString(),
       currentHighBid: null,
       leaderId: null,
       closed: false,

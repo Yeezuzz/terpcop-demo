@@ -4,9 +4,8 @@ import ListingPhoto from '../ListingPhoto';
 import SizeBadge from '../SizeBadge';
 import SellField from './SellField';
 import {
-  DURATION_OPTIONS,
+  AUCTION_UNITS,
   MODE_OPTIONS,
-  errorId,
   fieldId,
   type FieldErrors,
   type SellFormValues,
@@ -23,6 +22,8 @@ interface PriceFieldsProps {
   errors: FieldErrors;
   // The text shown in the price field (typed, or the prefilled suggestion).
   priceText: string;
+  priceHint?: string;
+  suggestedAmount: number | null;
   suggestion: SuggestionView | null;
   suggestionLoading: boolean;
   showSuggestion: boolean;
@@ -67,6 +68,8 @@ export default function PriceFields({
   values,
   errors,
   priceText,
+  priceHint,
+  suggestedAmount,
   suggestion,
   suggestionLoading,
   showSuggestion,
@@ -74,7 +77,6 @@ export default function PriceFields({
   onPriceInput,
   onUseSuggested,
 }: PriceFieldsProps) {
-  const suggestedAmount = suggestion?.data?.amount ?? null;
   const showUseSuggested =
     !suggestionLoading &&
     suggestedAmount !== null &&
@@ -118,7 +120,7 @@ export default function PriceFields({
           name="price"
           label={values.mode === 'auction' ? 'Starting bid' : 'Asking price'}
           error={errors.price}
-          hint="Whole dollars. Paid in person at pickup."
+          hint={priceHint ?? 'Whole dollars. Paid in person at pickup.'}
         >
           {(control) => (
             <div className="sell-money">
@@ -176,38 +178,26 @@ export default function PriceFields({
       )}
 
       {values.mode === 'auction' && (
-        <fieldset
-          className="sell-fieldset"
-          id={fieldId('durationMinutes')}
-          aria-describedby={errors.durationMinutes ? errorId('durationMinutes') : undefined}
-        >
+        <fieldset className="sell-fieldset">
           <legend className="field-label">Auction length</legend>
-          <div className="sell-options sell-options--inline">
-            {DURATION_OPTIONS.map((option) => {
-              const id = `${fieldId('durationMinutes')}-${option.minutes}`;
-              return (
-                <div className="sell-option sell-option--compact" key={option.minutes}>
-                  <input
-                    className="sell-option__input"
-                    type="radio"
-                    id={id}
-                    name="sell-duration"
-                    value={option.minutes}
-                    checked={values.durationMinutes === option.minutes}
-                    onChange={() => onChange({ durationMinutes: option.minutes })}
-                  />
-                  <label className="sell-option__label" htmlFor={id}>
-                    <span className="sell-option__title">{option.label}</span>
-                  </label>
-                </div>
-              );
-            })}
+          <div className="sell-duration">
+            {AUCTION_UNITS.map(({ field, label, max }) => (
+              <SellField key={field} name={field} label={label} error={errors[field]}>
+                {(control) => (
+                  <div className="sell-duration__control">
+                    <input {...control} className="input" inputMode="numeric" autoComplete="off"
+                      value={values[field]} onChange={(event) => onChange({ [field]: event.target.value })}
+                      onBlur={() => { if (values[field] === '') onChange({ [field]: '0' }); }} />
+                    <select className="sell-duration__picker" aria-label={`Choose ${label.toLowerCase()}`}
+                      value={values[field]} onChange={(event) => onChange({ [field]: event.target.value })}>
+                      <option value="" hidden />
+                      {Array.from({ length: max + 1 }, (_, value) => <option key={value}>{value}</option>)}
+                    </select>
+                  </div>
+                )}
+              </SellField>
+            ))}
           </div>
-          {errors.durationMinutes && (
-            <p className="field-error" id={errorId('durationMinutes')}>
-              {errors.durationMinutes}
-            </p>
-          )}
         </fieldset>
       )}
     </div>

@@ -11,13 +11,15 @@ import {
 } from '../api/client';
 import Button from '../components/Button';
 import { buttonClassName } from '../components/buttonStyles';
+import SellField from '../components/sell/SellField';
 import ItemFactsFields from '../components/sell/ItemFactsFields';
 import PageHeader from '../components/PageHeader';
 import { isLiveDemo } from '../api/mode';
 import DetailsFields from '../components/sell/DetailsFields';
 import ListingCardBody from '../components/ListingCardBody';
 import SellerShelf from '../components/sell/SellerShelf';
-import { formatMoney } from '../format';
+import { resaleSuggestion } from '../components/sell/resaleSuggestion';
+import { capitalize, formatMoney } from '../format';
 import ListingPreview from '../components/sell/ListingPreview';
 import LivePricing from '../components/sell/LivePricing';
 import { useListingPhotos } from '../components/sell/useListingPhotos';
@@ -28,6 +30,7 @@ import ReviewPanel from '../components/sell/ReviewPanel';
 import SellStep from '../components/sell/SellStep';
 import {
   applyDraft,
+  AUCTION_UNITS,
   DRAFT_FACT_FIELDS,
   FIELD_ORDER,
   fieldId,
@@ -46,7 +49,7 @@ import {
 import '../components/sell/sell.css';
 import { getPublicProfile, useCurrentUser } from '../session';
 import {
-  ApiError, type Drop, type Listing, type LivePriceInput, type LivePriceQuote, type PriceSuggestionParams,
+  ApiError, type Drop, type Listing, type ListingDraft, type LivePriceInput, type LivePriceQuote, type PriceSuggestionParams,
 } from '../types';
 
 type Phase = 'photo' | 'editing';
@@ -54,15 +57,19 @@ type Phase = 'photo' | 'editing';
 const TOTAL_STEPS = 5;
 
 function priceInput(values: SellFormValues, identity: string): LivePriceInput | null {
-  if (!identity.trim() || !values.damage.trim() || !values.category || !values.title.trim()) return null;
+  if (!identity.trim() || !values.category || !values.title.trim()) return null;
   return {
     identity, title: values.title, category: values.category, condition: values.condition,
-    wear: values.damage, brand: values.brand, size: values.size,
+    wear: values.damage.trim() || 'Not specified', brand: values.brand, size: values.size,
   };
 }
 
+function draftItemKey(values: SellFormValues, identity: string, coverId?: string) {
+  return JSON.stringify([coverId, identity, values.title, values.category, values.brand, values.size]);
+}
+
 function quoteKey(input: LivePriceInput, values: SellFormValues, coverId?: string) {
-  return JSON.stringify([input, values.color, values.description, coverId]);
+  return JSON.stringify([draftItemKey(values, input.identity, coverId), values.color, values.description]);
 }
 
 export default function SellPage() {
@@ -82,11 +89,13 @@ export default function SellPage() {
   const [suggestedDropId, setSuggestedDropId] = useState<string | null>(null);
   const [draftSizeMissing, setDraftSizeMissing] = useState(false);
   const [draftVersion, setDraftVersion] = useState(0);
-  const [visibleWear, setVisibleWear] = useState<string | undefined>();
-  const [questions, setQuestions] = useState<string[]>([]);
+  const [assessmentChange, setAssessmentChange] = useState('');
   const [identity, setIdentity] = useState('');
-  const [liveQuote, setLiveQuote] = useState<{ key: string; data?: LivePriceQuote; error?: string } | null>(null);
-  const [checkingPrices, setCheckingPrices] = useState<string | null>(null);
+  const [draftEstimate, setDraftEstimate] = useState<{
+    key: string;
+    estimate: NonNullable<ListingDraft['priceEstimate']>;
+  } | null>(null);
+  const [liveQuote, setLiveQuote] = useState<{ key: string; data: LivePriceQuote } | null>(null);
 
   const [values, setValues] = useState<SellFormValues>(initialValues);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -95,6 +104,8 @@ export default function SellPage() {
   const [publishing, setPublishing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  // Regeneration starts with what the seller supplied, before Gemini added its observations.
+  const sellerAssessment = useRef({ condition: values.condition, damage: values.damage });
   const draftedFacts = useRef(new Set<DraftFactField>());
   const draftRequest = useRef<AbortController | null>(null);
   const priceRequest = useRef<AbortController | null>(null);
@@ -165,13 +176,36 @@ export default function SellPage() {
     };
   }, [suggestionParams, suggestionKey]);
 
+  const quoteInput = priceInput(values, identity);
+  const currentQuoteKey = quoteInput ? quoteKey(quoteInput, values, cover?.id) : null;
+  const quote = liveQuote?.key === currentQuoteKey ? liveQuote : null;
+
+  const estimate = draftEstimate?.key === draftItemKey(values, identity, cover?.id)
+    ? draftEstimate.estimate : null;
+  const verifiedRetail = quote?.data?.retailUsd ?? null;
+  const retail = verifiedRetail ?? estimate?.retailUsd;
+  const liveAmount = retail != null ? resaleSuggestion(retail, values.condition, values.damage) : null;
+
   // Until the seller types a price, the field shows the latest suggestion.
   const suggestedAmount = suggestion?.key === suggestionKey ? suggestion.data?.amount ?? null : null;
+  const autoAmount = isLiveDemo ? liveAmount : suggestedAmount;
   const priceText = values.priceTouched
     ? values.price
-    : suggestedAmount !== null
-      ? String(suggestedAmount)
+    : autoAmount !== null
+      ? String(autoAmount)
       : '';
+
+  let priceHint: string | undefined;
+  if (isLiveDemo) {
+    if (retail != null) {
+      const basis = verifiedRetail !== null
+        ? `Based on a verified new retail price of ${formatMoney(retail)}.`
+        : `Based on Gemini’s estimated new retail price of ${formatMoney(retail)}.`;
+      priceHint = `${basis} Gemini looks up the current retail price for this model, size, or ISBN. The suggested price uses your reviewed condition and known damage. You can edit this amount.`;
+    } else if (draftSource === 'live') {
+      priceHint = 'Enter an amount if a retail estimate is unavailable.';
+    }
+  }
 
   // ---- edits ----
   function clearErrors(names: FieldName[]) {
@@ -184,6 +218,9 @@ export default function SellPage() {
   }
 
   function updateValues(patch: Partial<SellFormValues>) {
+    if (patch.condition !== undefined) sellerAssessment.current.condition = patch.condition;
+    if (patch.damage !== undefined) sellerAssessment.current.damage = patch.damage;
+    if (patch.condition !== undefined || patch.damage !== undefined) setAssessmentChange('');
     for (const field of DRAFT_FACT_FIELDS) {
       if (patch[field] !== undefined) draftedFacts.current.delete(field);
     }
@@ -194,7 +231,7 @@ export default function SellPage() {
     });
     const changed = Object.keys(patch) as FieldName[];
     // Times and mode affect the pickup-window checks too.
-    if (changed.includes('mode') || changed.includes('durationMinutes')) {
+    if (changed.includes('mode') || AUCTION_UNITS.some(({ field }) => changed.includes(field))) {
       changed.push('price', 'pickupWindowStart');
     }
     if (changed.includes('pickupWindowStart')) changed.push('pickupWindowEnd');
@@ -209,45 +246,37 @@ export default function SellPage() {
   }
 
   function handleUseSuggested() {
-    if (suggestedAmount === null) return;
-    updateValues({ price: String(suggestedAmount), priceTouched: false });
+    updateValues({ price: '', priceTouched: false });
   }
-
-  const quoteInput = priceInput(values, identity);
-  const currentQuoteKey = quoteInput ? quoteKey(quoteInput, values, cover?.id) : null;
-  const quote = liveQuote?.key === currentQuoteKey ? liveQuote : null;
 
   async function refreshCurrentPrices(input: LivePriceInput, key: string) {
     priceRequest.current?.abort();
     const request = new AbortController();
     priceRequest.current = request;
-    setCheckingPrices(key);
-    setLiveQuote(null);
     try {
       const data = await getCurrentPrices(input, request.signal);
       if (!request.signal.aborted) setLiveQuote({ key, data });
-    } catch (error) {
-      if (!request.signal.aborted) setLiveQuote({
-        key, error: error instanceof Error ? error.message : 'Could not check current prices. Try again.',
-      });
-    } finally {
-      if (priceRequest.current === request && !request.signal.aborted) setCheckingPrices(null);
+    } catch {
+      // The optional lookup can fail. Keep the photo estimate and any seller-entered amount.
     }
   }
 
   function coverWillChange() {
     const priorDraftFacts = draftedFacts.current;
     draftedFacts.current = new Set();
-    setValues((current) => withoutDraftFacts(current, priorDraftFacts));
+    const condition = sellerAssessment.current.condition;
+    sellerAssessment.current = { condition, damage: '' };
+    setValues((current) => ({ ...withoutDraftFacts(current, priorDraftFacts), condition, damage: '' }));
+    setAssessmentChange('');
+    setDraftSource(null);
     setIdentity('');
+    setDraftEstimate(null);
+    setLiveQuote(null);
     draftRequest.current?.abort();
     priceRequest.current?.abort();
     setDrafting(false);
-    setCheckingPrices(null);
     setConfirmRedraft(null);
     setDraftError(null);
-    setQuestions([]);
-    setVisibleWear(undefined);
   }
 
   function openStep(step: number) {
@@ -263,7 +292,7 @@ export default function SellPage() {
   }
 
   // ---- photo and draft ----
-  async function startDraft(choice: 'generate' | 'saved') {
+  async function startDraft(choice: 'generate' | 'saved' = 'generate') {
     if (!cover || drafting || preparing) return;
     const found = validate(values, priceText);
     const factErrors: FieldErrors = {
@@ -281,10 +310,10 @@ export default function SellPage() {
     setDraftError(null);
     setConfirmRedraft(null);
     try {
-      const sellerValues = withoutDraftFacts(values, draftedFacts.current);
+      const sellerValues = { ...withoutDraftFacts(values, draftedFacts.current), ...sellerAssessment.current };
       const draft = choice === 'saved' ? getSavedDraft() : await draftFromPhoto(cover.file, cover.url, {
-        condition: values.condition,
-        wear: values.damage, brand: sellerValues.brand, color: sellerValues.color, size: sellerValues.size,
+        condition: sellerValues.condition,
+        wear: sellerValues.damage, brand: sellerValues.brand, color: sellerValues.color, size: sellerValues.size,
         yearsOwned: values.yearsOwned,
       }, request.signal);
       if (request.signal.aborted) return;
@@ -293,9 +322,22 @@ export default function SellPage() {
       setValues(next);
       setDraftSource(draft.source);
       const exactItem = draft.pricingIdentity ?? '';
+      priceRequest.current?.abort();
+      setLiveQuote(null);
+      setDraftEstimate(draft.priceEstimate
+        ? { key: draftItemKey(next, exactItem, cover.id), estimate: draft.priceEstimate }
+        : null);
       setIdentity(exactItem);
-      setVisibleWear(draft.visibleWear);
-      setQuestions(draft.questions ?? []);
+      const changes = [];
+      if (next.condition !== sellerValues.condition) {
+        changes.push(`Condition changed from ${capitalize(sellerValues.condition)} to ${capitalize(next.condition)}.`);
+      }
+      if (next.damage !== sellerValues.damage) changes.push('Known damage now includes wear visible in the cover photo.');
+      if (draft.damage === undefined && draft.visibleWear) {
+        changes.push(`Photo observation to review: ${draft.visibleWear}`);
+      }
+      if (draft.questions?.length) changes.push(draft.questions.join(' '));
+      setAssessmentChange(changes.join(' '));
       setSuggestedDropId(draft.suggestedDropId);
       setDraftSizeMissing(draft.size === null);
       setErrors({});
@@ -422,17 +464,26 @@ export default function SellPage() {
             <div className="sell-facts-panel">
               <fieldset className="sell-flow__fieldset" disabled={drafting}>
                 <legend className="visually-hidden">Item facts</legend>
-                <ItemFactsFields values={values} errors={errors} onChange={updateValues}
-                  visibleWear={visibleWear} onVisibleWear={visibleWear !== undefined ? setVisibleWear : undefined} />
+                {activeStep === 1 && <ItemFactsFields values={values} errors={errors} onChange={updateValues} />}
+                <SellField name="yearsOwned" label="Years owned (optional)" error={errors.yearsOwned}>
+                  {(control) => (
+                    <input
+                      {...control}
+                      className="input"
+                      type="text"
+                      inputMode="decimal"
+                      value={values.yearsOwned}
+                      maxLength={6}
+                      onChange={(event) => updateValues({ yearsOwned: event.target.value })}
+                    />
+                  )}
+                </SellField>
               </fieldset>
-              <p className="field-hint">
-                {isLiveDemo ? 'Generate listing sends only the cover and item facts to Gemini for an editable draft.'
-                  : 'Generate listing uses the mock draft.'}
-              </p>
+              {!isLiveDemo && <p className="field-hint">Generate listing uses the mock draft.</p>}
               <div className="sell-draft-actions">
                 <Button variant="primary" disabled={!cover || busy} onClick={() => {
                   if (phase === 'editing') setConfirmRedraft('generate');
-                  else void startDraft('generate');
+                  else void startDraft();
                 }}>Generate listing</Button>
                 {isLiveDemo && <Button variant="secondary" disabled={!cover || busy} onClick={() => {
                   if (phase === 'editing') setConfirmRedraft('saved');
@@ -493,9 +544,10 @@ export default function SellPage() {
                   suggestedDropId={suggestedDropId}
                   draftSource={draftSource}
                   draftSizeMissing={draftSizeMissing}
+                  showItemFacts={activeStep !== 1}
+                  assessmentChange={assessmentChange}
                   onChange={updateValues}
                 />
-                {questions.length > 0 && <ul>{questions.map((question, index) => <li key={index}>{question}</li>)}</ul>}
               </SellStep>
 
               <SellStep step={3} total={TOTAL_STEPS} title="Choose how to sell" {...stepControls(3, pricingSummary)}>
@@ -503,6 +555,8 @@ export default function SellPage() {
                   values={values}
                   errors={errors}
                   priceText={priceText}
+                  priceHint={priceHint}
+                  suggestedAmount={autoAmount}
                   suggestion={suggestion?.key === suggestionKey ? suggestion : null}
                   suggestionLoading={suggestionLoading}
                   showSuggestion={!isLiveDemo}
@@ -510,13 +564,8 @@ export default function SellPage() {
                   onPriceInput={handlePriceInput}
                   onUseSuggested={handleUseSuggested}
                 />
-                {isLiveDemo && <LivePricing identity={identity} onIdentity={setIdentity}
-                  ready={quoteInput !== null} busy={checkingPrices !== null && checkingPrices === currentQuoteKey}
-                  stale={liveQuote !== null && quote === null} quote={quote?.data ?? null} error={quote?.error ?? null}
-                  fixedPrice={values.mode === 'fixed'} onUse={(amount) => handlePriceInput(String(amount))}
-                  onRefresh={() => {
-                    if (quoteInput && currentQuoteKey) void refreshCurrentPrices(quoteInput, currentQuoteKey);
-                  }} />}
+                {isLiveDemo && quote && <LivePricing quote={quote.data}
+                  amount={verifiedRetail !== null ? liveAmount : null} />}
               </SellStep>
 
               <SellStep step={4} total={TOTAL_STEPS} title="Set pickup" {...stepControls(4, values.pickupLocation || 'Choose a campus spot')}>

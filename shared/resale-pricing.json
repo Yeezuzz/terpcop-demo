@@ -1,0 +1,11 @@
+{
+  "conditionPercent": { "new": 90, "like new": 75, "good": 60, "fair": 40 },
+  "damageDeductionPoints": 10,
+  "noDamageDescriptions": [
+    "", "none", "none known", "none reported", "none visible", "none observed", "no",
+    "n/a", "na", "undamaged", "pristine", "no damage", "no known damage",
+    "no visible damage", "no apparent damage", "no reported damage", "no noticeable damage",
+    "no obvious damage", "no defects", "no known defects", "no issues", "no known issues",
+    "no wear", "no visible wear", "no dents or scratches"
+  ]
+}

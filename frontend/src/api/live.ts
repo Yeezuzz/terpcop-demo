@@ -48,7 +48,7 @@ interface PurchaseRow extends PickupRow {
 const cache = new Map<string, ListingSummary>();
 const fieldNames: Record<string, string> = {
   asking_price: 'price',
-  auction_deadline: 'durationMinutes',
+  auction_deadline: 'auctionMinutes',
   sale_mode: 'mode',
   pickup_location: 'pickupLocation',
   pickup_start: 'pickupWindowStart',
@@ -109,8 +109,19 @@ export async function draftFromPhoto(file: Blob, facts: DraftFacts, signal: Abor
   return request<ListingDraft>('/drafts', 'POST', form, signal);
 }
 
-export function getCurrentPrices(item: LivePriceInput, signal: AbortSignal): Promise<LivePriceQuote> {
-  return request<LivePriceQuote>('/price-suggestions', 'POST', item, signal);
+export async function getCurrentPrices(item: LivePriceInput, signal: AbortSignal): Promise<LivePriceQuote> {
+  const quote = await request<Omit<LivePriceQuote, 'retailUsd'> & { retailUsd?: number | null }>(
+    '/price-suggestions', 'POST', item, signal,
+  );
+  if (quote.retailUsd !== undefined) return { ...quote, retailUsd: quote.retailUsd };
+
+  // The demo backend returns the verified offers the retail median is based on.
+  const prices = quote.sources.filter((source) => source.type === 'new retail')
+    .map((source) => source.cents).sort((a, b) => a - b);
+  const lower = Math.floor((prices.length - 1) / 2);
+  const upper = Math.floor(prices.length / 2);
+  const retailUsd = prices.length ? (prices[lower] + prices[upper]) / 200 : null;
+  return { ...quote, retailUsd };
 }
 
 function catalogId(value: CatalogRow['id']): string {
@@ -179,8 +190,9 @@ const CATALOG_CONDITIONS: Record<Condition, string> = {
 
 export async function publishListing(input: PublishListingInput, draftId: string): Promise<Listing> {
   const capitalized = (value: string) => value[0].toUpperCase() + value.slice(1);
-  const auctionDeadline = input.mode === 'auction'
-    ? new Date(Date.now() + (input.durationMinutes ?? 0) * 60_000).toISOString()
+  // The tested backend accepts an absolute deadline even with custom duration controls.
+  const auctionDeadline = input.mode === 'auction' && input.durationSeconds !== null
+    ? new Date(Date.now() + input.durationSeconds * 1000).toISOString()
     : undefined;
   const form = new FormData();
   form.append('draft_id', draftId);
@@ -190,7 +202,8 @@ export async function publishListing(input: PublishListingInput, draftId: string
     asking_price: (input.price ?? 0).toFixed(2),
     classification: input.mode === 'free' ? 'giveaway' : 'paid',
     sale_mode: input.mode === 'free' ? 'claim' : input.mode,
-    auction_deadline: auctionDeadline, pickup_location: input.pickupLocation,
+    auction_deadline: auctionDeadline,
+    pickup_location: input.pickupLocation,
     pickup_start: input.pickupWindowStart, pickup_end: input.pickupWindowEnd,
   }));
   for (const url of input.photos) {
