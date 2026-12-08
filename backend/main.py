@@ -150,7 +150,7 @@ async def create_photo_draft(
     except ProviderUnavailable:
         fail(
             503,
-            "Live drafting is unavailable. Retry, enter details, or choose the saved example.",
+            "Live drafting is unavailable. Try again or enter the details yourself.",
         )
 
 
@@ -176,7 +176,7 @@ async def check_listing_prices(
     except ProviderUnavailable:
         fail(
             503,
-            "Current prices are unavailable. Your draft and asking price are still editable.",
+            "Retail lookup unavailable.",
         )
 
 

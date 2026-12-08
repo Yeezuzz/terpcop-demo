@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+from decimal import Decimal
 from typing import Annotated, Literal
 
 import httpx
@@ -17,6 +18,7 @@ from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
 from commerce import fail
+from retail_pricing import RETAIL_PERCENT_BY_CONDITION, asking_price, has_damage
 
 logger = logging.getLogger(__name__)
 MAX_PHOTO = 4 * 1024 * 1024
@@ -64,7 +66,7 @@ Identity = Annotated[str, StringConstraints(strip_whitespace=True, max_length=20
 class SellerFacts(BaseModel):
     model_config = ConfigDict(extra="forbid")
     condition: Condition | None = None
-    wear: Note = ""
+    wear: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1500)] = ""
     brand: Short = ""
     color: Short = ""
     size: Short = ""
@@ -82,9 +84,10 @@ class PhotoDraft(BaseModel):
     size: Short
     brand: Short
     color: Short
-    visibleWear: Note
+    condition: Condition
+    additionalDamage: Note
+    estimatedRetailUsd: int | None = Field(default=None, strict=True, ge=1, le=999999)
     pricingIdentity: Identity
-    questions: list[Short] = Field(max_length=4)
 
 
 class ProviderUnavailable(Exception):
@@ -247,10 +250,21 @@ async def draft_listing(photo: bytes, facts: SellerFacts) -> dict:
                 "Use empty strings for unknown fields. Describe only visible or seller-confirmed details, "
                 "including relevant model, color, material, capacity, size, readable ISBN, and accessories. "
                 "Never infer functionality, authenticity, unseen accessories or absence of damage. "
-                "Put photo-only marks in visibleWear, not the description. Keep seller-confirmed wear separate. "
+                "Include a capacity such as 24 oz in the description only if legible or seller-confirmed. "
+                "Omit unconfirmed extra caps. Fill color when clear and brand only when identifiable. "
+                "Keep ALL damage out of the title and description. In additionalDamage list only specific, "
+                "clearly visible damage not already reported by the seller, such as a dent near the base. "
+                "Ignore glare, shadows, and ambiguous marks. Use an empty string for no additional damage. "
+                "Assess condition from both the photo and the reported wear, including functional defects. "
+                "Retain the selected condition unless the evidence warrants a downgrade. New is pristine; "
+                "like new allows minimal wear; use good for a clear cosmetic dent, fair for substantial "
+                "damage or impaired use. A seller entry of None does not override a clear defect. "
+                "Estimate a typical US new retail price in whole dollars for the item pictured. "
+                "Use an ordinary comparable item if the exact model is unclear. Return null for estimatedRetailUsd "
+                "when the photo gives too little information for a meaningful estimate. "
                 "For pricingIdentity give only the exact model or ISBN, including brand and any material "
                 "variant, capacity or size, as comma-separated requirements. Leave it empty when uncertain. "
-                "Do not ask what the seller paid. Ask up to four short questions if better photos or missing facts could change the result."
+                "Do not ask questions."
             ),
             "input": [
                 {"type": "text", "text": facts.model_dump_json()},
@@ -281,10 +295,39 @@ async def draft_listing(photo: bytes, facts: SellerFacts) -> dict:
         )
     if not draft.title or not draft.description or draft.category not in CATEGORIES:
         raise ProviderUnavailable
+    damage = facts.wear
+    observed = draft.additionalDamage
+    if has_damage(observed):
+        if not has_damage(damage):
+            damage = observed
+        elif observed.casefold().rstrip(".") not in damage.casefold():
+            damage = f"{damage.rstrip('.')}. {observed}"
+    condition = draft.condition
+    if facts.condition:
+        # Visible evidence can downgrade a seller's assessment, never upgrade it.
+        condition = min(
+            (condition, facts.condition), key=RETAIL_PERCENT_BY_CONDITION.__getitem__
+        )
+    if condition == "new" and has_damage(damage):
+        condition = "good"
     return {
-        **draft.model_dump(exclude={"readable"}),
+        **draft.model_dump(
+            exclude={"readable", "estimatedRetailUsd", "additionalDamage"}
+        ),
+        "damage": damage,
+        "priceEstimate": {
+            "retailUsd": draft.estimatedRetailUsd,
+            "askingByCondition": {
+                condition: asking_price(
+                    Decimal(draft.estimatedRetailUsd), condition, damage
+                )
+                for condition in RETAIL_PERCENT_BY_CONDITION
+            },
+        }
+        if draft.estimatedRetailUsd is not None
+        else None,
         "size": draft.size or None,
-        "condition": facts.condition or "good",
+        "condition": condition,
         "suggestedDropId": None,
         "source": "live",
     }

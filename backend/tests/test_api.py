@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -6,8 +7,10 @@ import httpx
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import catalog_commerce
 import commerce
 import listing_photos
 import main
@@ -74,3 +77,42 @@ def test_gallery_publish_before_photo_migration(monkeypatch):
     session.scalar.assert_awaited_once()
     assert "to_regclass" in str(session.scalar.await_args.args[0])
     session.execute.assert_not_awaited()
+
+
+def test_auction_duration_and_absolute_deadline_contract():
+    now = datetime.now(UTC)
+    terms = {
+        "title": "Bottle",
+        "category": "Household",
+        "condition": "Good",
+        "asking_price": 10,
+        "classification": "paid",
+        "sale_mode": "auction",
+        "pickup_location": "Stamp Student Union",
+        "pickup_start": now + timedelta(days=32),
+        "pickup_end": now + timedelta(days=33),
+    }
+    for seconds in (1, 60, 3600, 2678340):
+        assert (
+            catalog_commerce.ListingCreate(
+                **terms, auction_duration_seconds=seconds
+            ).auction_duration_seconds
+            == seconds
+        )
+    deadline = now + timedelta(seconds=59)
+    assert (
+        catalog_commerce.ListingCreate(
+            **terms, auction_deadline=deadline
+        ).auction_deadline
+        == deadline
+    )
+    for changes in (
+        {},
+        {"auction_duration_seconds": 0},
+        {"auction_duration_seconds": 1.5},
+        {"auction_duration_seconds": 2678341},
+        {"sale_mode": "fixed", "auction_duration_seconds": 1},
+        {"auction_duration_seconds": 1, "auction_deadline": deadline},
+    ):
+        with pytest.raises(ValidationError):
+            catalog_commerce.ListingCreate.model_validate(terms | changes)

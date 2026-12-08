@@ -51,10 +51,6 @@ export function getListing(listingId: string): Promise<ListingDetails> {
   return isLiveDemo ? live.getListing(listingId) : mock.getListing(listingId, getCurrentUserId());
 }
 
-export function getSavedDraft(): ListingDraft {
-  return mock.savedDraft();
-}
-
 export async function draftFromPhoto(file: File, preview: string, facts: DraftFacts, signal: AbortSignal): Promise<ListingDraft> {
   if (isLiveDemo) {
     // Preserve fine text on labels when the original is uploadable. Use the

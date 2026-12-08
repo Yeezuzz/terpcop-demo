@@ -1,6 +1,7 @@
 import { CATEGORY_GROUPS, SIZES } from '../../types';
 import type { Drop, SellerCategory } from '../../types';
 import { isLiveDemo } from '../../api/mode';
+import ItemFactsFields from './ItemFactsFields';
 import SellField from './SellField';
 import { sizeRequired, type FieldErrors, type SellFormValues } from './sellForm';
 
@@ -10,6 +11,8 @@ interface DetailsFieldsProps {
   drops: Drop[];
   suggestedDropId: string | null;
   draftSource: 'live' | 'saved' | null;
+  showItemFacts: boolean;
+  assessmentChange: string;
   // True when the example contains no size.
   draftSizeMissing: boolean;
   onChange: (patch: Partial<SellFormValues>) => void;
@@ -22,6 +25,8 @@ export default function DetailsFields({
   suggestedDropId,
   draftSource,
   draftSizeMissing,
+  showItemFacts,
+  assessmentChange,
   onChange,
 }: DetailsFieldsProps) {
   // Past drops, plus the suggested one even if it is not past.
@@ -42,6 +47,9 @@ export default function DetailsFields({
           <span>{isLiveDemo ? 'Review the details against your item before publishing.' : 'This example uses the cover filename. Check the details against your item.'}</span>
         </p>
       ) : null}
+
+      {assessmentChange && <p role="status">{assessmentChange}</p>}
+      {showItemFacts && <ItemFactsFields values={values} errors={errors} onChange={onChange} />}
 
       <SellField name="title" label="Title" error={errors.title}>
         {(control) => (
@@ -112,6 +120,15 @@ export default function DetailsFields({
           </SellField>
 
         )}
+      </div>
+
+      <div className="sell-grid">
+        {(['color', 'brand'] as const).map((name) => (
+          <SellField key={name} name={name} label={name === 'color' ? 'Color (optional)' : 'Brand (optional)'}>
+            {(control) => <input {...control} className="input" value={values[name]} maxLength={80}
+              onChange={(event) => onChange({ [name]: event.target.value })} />}
+          </SellField>
+        ))}
       </div>
 
       {!isLiveDemo && dropOptions.length > 0 && (

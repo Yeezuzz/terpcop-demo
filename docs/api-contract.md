@@ -129,8 +129,8 @@ same size, then category only. `amount` is the rounded average; with fewer than
 |---|---|
 | Method and path | `POST /api/listings` (auth) |
 | Request | `PublishListingInput` (below) |
-| Response | `201` with the created `Listing` (`status: "active"`). For auctions the server also creates the auction with `deadline = now + durationMinutes`. |
-| Errors | `VALIDATION_ERROR` with `fields` (title, price, durationMinutes, pickupLocation, pickupWindowStart, pickupWindowEnd) |
+| Response | `201` with the created `Listing` (`status: "active"`). For auctions the server also creates the auction with `deadline = now + durationSeconds`. |
+| Errors | `VALIDATION_ERROR` with `fields` (title, price, auctionMinutes, pickupLocation, pickupWindowStart, pickupWindowEnd) |
 
 ```json
 {
@@ -142,7 +142,7 @@ same size, then category only. `amount` is the rounded average; with fewer than
   "dropId": "drop-gold-rush-2025-26",
   "mode": "auction",
   "price": 15,
-  "durationMinutes": 2,
+  "durationSeconds": 3600,
   "photos": ["<uploaded photo URL>"],
   "pickupLocation": "Stamp Student Union",
   "pickupWindowStart": "2026-12-10T17:00:00.000Z",
@@ -151,8 +151,8 @@ same size, then category only. `amount` is the rounded average; with fewer than
 ```
 
 `price` is required (at least $1, whole dollars) for `fixed` and `auction`
-and ignored for `free`. `durationMinutes` is required for `auction`.
-`pickupLocation` must be one of the public campus spots.
+and ignored for `free`. `durationSeconds` is required for `auction`.
+`pickupLocation` may be a suggested campus spot or a seller-entered public meeting place.
 
 ## claimListing
 

@@ -3,25 +3,24 @@
 import re
 import unicodedata
 from datetime import UTC, date, datetime
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from html.parser import HTMLParser
 from statistics import median
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from gemini_listings import (
     CATEGORIES,
     Condition,
     Identity,
-    Note,
     ProviderUnavailable,
     Short,
     interact,
     text_blocks,
 )
+from retail_pricing import asking_price, has_damage, resale_percent
 
-RETAIL_PERCENT_BY_CONDITION = {"new": 90, "like new": 75, "good": 60, "fair": 40}
 PRICE_LINE = re.compile(
     r"new retail \| new \| "
     r"(?P<date>\d{4}-\d{2}-\d{2}) \| USD (?P<price>\d{1,6}(?:\.\d{2})?) \| "
@@ -36,7 +35,7 @@ class PriceInput(BaseModel):
     category: Short
     identity: Identity
     condition: Condition | None
-    wear: Note
+    wear: str = Field(max_length=2002)
     brand: Short = ""
     size: Short = ""
 
@@ -225,36 +224,31 @@ def estimate(
     samples: list[dict], item: PriceInput, today: date, suggestions: list[dict]
 ) -> dict:
     amounts = [row["cents"] for row in samples]
+    retail_dollars = None
     amount = None
     explanation = ""
     if not item.identity:
         limitation = (
             "Confirm the exact model, variant, capacity or ISBN to look up prices."
         )
-    elif not item.condition or not item.wear.strip():
-        limitation = "Select a condition and enter known damage before checking prices."
+    elif not item.condition:
+        limitation = "Select a condition before checking prices."
     elif not amounts:
         limitation = "No current retail price could be verified for this exact item. You can enter your own price."
     else:
         retail_dollars = Decimal(median(amounts)) / 100
-        percent = RETAIL_PERCENT_BY_CONDITION[item.condition]
-        amount = max(
-            1,
-            int(
-                (retail_dollars * percent / 100).quantize(
-                    Decimal(1), rounding=ROUND_HALF_UP
-                )
-            ),
-        )
+        percent = resale_percent(item.condition, item.wear)
+        amount = asking_price(retail_dollars, item.condition, item.wear)
         explanation = (
             f"The suggestion uses {percent}% of the "
             f"{'median ' if len(amounts) > 1 else ''}retail price "
-            f"(${retail_dollars:.2f}) for an item in {item.condition} condition. "
-            "Adjust the asking price for any specific damage."
+            f"(${retail_dollars:.2f}) for an item in {item.condition} condition"
+            + (" with known damage." if has_damage(item.wear) else ".")
         )
         limitation = None
     return {
         "amount": amount,
+        "retailUsd": float(retail_dollars) if retail_dollars is not None else None,
         "lowCents": min(amounts, default=None),
         "highCents": max(amounts, default=None),
         "sampleCount": len(amounts),
@@ -269,7 +263,7 @@ def estimate(
 
 async def price_listing(item: PriceInput) -> dict:
     today = datetime.now(UTC).date()
-    if not item.identity or not item.condition or not item.wear.strip():
+    if not item.identity or not item.condition:
         return estimate([], item, today, [])
     if item.category not in CATEGORIES:
         return estimate([], item, today, [])

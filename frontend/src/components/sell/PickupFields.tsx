@@ -32,6 +32,7 @@ export default function PickupFields({ values, errors, onChange }: PickupFieldsP
               className="input"
               type="text"
               list="sell-pickup-spots"
+              autoComplete="off"
               value={values.pickupLocation}
               maxLength={200}
               required

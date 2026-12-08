@@ -48,7 +48,7 @@ interface PurchaseRow extends PickupRow {
 const cache = new Map<string, ListingSummary>();
 const fieldNames: Record<string, string> = {
   asking_price: 'price',
-  auction_deadline: 'durationMinutes',
+  auction_duration_seconds: 'auctionMinutes',
   sale_mode: 'mode',
   pickup_location: 'pickupLocation',
   pickup_start: 'pickupWindowStart',
@@ -179,9 +179,6 @@ const CATALOG_CONDITIONS: Record<Condition, string> = {
 
 export async function publishListing(input: PublishListingInput, draftId: string): Promise<Listing> {
   const capitalized = (value: string) => value[0].toUpperCase() + value.slice(1);
-  const auctionDeadline = input.mode === 'auction'
-    ? new Date(Date.now() + (input.durationMinutes ?? 0) * 60_000).toISOString()
-    : undefined;
   const form = new FormData();
   form.append('draft_id', draftId);
   form.append('listing', JSON.stringify({
@@ -190,7 +187,8 @@ export async function publishListing(input: PublishListingInput, draftId: string
     asking_price: (input.price ?? 0).toFixed(2),
     classification: input.mode === 'free' ? 'giveaway' : 'paid',
     sale_mode: input.mode === 'free' ? 'claim' : input.mode,
-    auction_deadline: auctionDeadline, pickup_location: input.pickupLocation,
+    auction_duration_seconds: input.mode === 'auction' ? input.durationSeconds : undefined,
+    pickup_location: input.pickupLocation,
     pickup_start: input.pickupWindowStart, pickup_end: input.pickupWindowEnd,
   }));
   for (const url of input.photos) {

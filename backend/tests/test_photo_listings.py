@@ -146,14 +146,31 @@ def test_invalid_images_stop_before_gemini(client, monkeypatch, content, media, 
     )
 
 
-def test_structured_cover_draft_keeps_seller_facts(client, monkeypatch):
+@pytest.mark.parametrize("retail", [40, None])
+@pytest.mark.parametrize(
+    ("wear", "observed", "assessed", "damage", "expected"),
+    [
+        ("None", "", "new", "None", 36),
+        ("None", "Dent near the base.", "good", "Dent near the base.", 20),
+        (
+            "Lid leaks.",
+            "Dent near the base.",
+            "fair",
+            "Lid leaks. Dent near the base.",
+            12,
+        ),
+    ],
+)
+def test_structured_cover_draft_keeps_seller_facts(
+    client, monkeypatch, retail, wear, observed, assessed, damage, expected
+):
     async def interact(kind, payload, *, timeout):
         assert kind == "draft" and timeout == 24 and "tools" not in payload
         assert payload["response_format"]["schema"]["properties"]["category"][
             "enum"
         ] == list(CATEGORIES)
         facts = json.loads(payload["input"][0]["text"])
-        assert facts["wear"] == "Scuffs on the base"
+        assert facts["wear"] == wear and facts["condition"] == "new"
         assert "originalPrice" not in facts
         assert payload["input"][1]["mime_type"] == "image/jpeg"
         return {
@@ -168,9 +185,10 @@ def test_structured_cover_draft_keeps_seller_facts(client, monkeypatch):
                             "size": "",
                             "brand": "Owala",
                             "color": "Blue",
-                            "visibleWear": "Marks near the base",
+                            "additionalDamage": observed,
+                            "condition": assessed,
+                            "estimatedRetailUsd": retail,
                             "pricingIdentity": "Owala FreeSip, 24 oz",
-                            "questions": ["Confirm the capacity on the base."],
                         }
                     )
                 )
@@ -184,8 +202,8 @@ def test_structured_cover_draft_keeps_seller_facts(client, monkeypatch):
         data={
             "facts": json.dumps(
                 {
-                    "condition": "good",
-                    "wear": "Scuffs on the base",
+                    "condition": "new",
+                    "wear": wear,
                     "originalPrice": "999",
                 }
             )
@@ -194,8 +212,17 @@ def test_structured_cover_draft_keeps_seller_facts(client, monkeypatch):
     assert result.status_code == 200
     assert result.headers["cache-control"] == "no-store"
     assert result.json()["source"] == "live"
-    assert result.json()["visibleWear"] == "Marks near the base"
-    assert result.json()["condition"] == "good"
+    draft = result.json()
+    assert draft["damage"] == damage and draft["condition"] == assessed
+    assert "questions" not in draft and "visibleWear" not in draft
+    if retail is None:
+        assert draft["priceEstimate"] is None
+    else:
+        assert draft["priceEstimate"]["retailUsd"] == retail
+        assert draft["priceEstimate"]["askingByCondition"][assessed] == expected
+        item = ITEM.model_copy(update={"condition": assessed, "wear": damage})
+        quote = estimate([{"cents": retail * 100}], item, TODAY, [])
+        assert quote["retailUsd"] == retail and quote["amount"] == expected
 
 
 def test_provider_failure_keeps_endpoints_explicit(client, monkeypatch):
@@ -209,8 +236,8 @@ def test_provider_failure_keeps_endpoints_explicit(client, monkeypatch):
     )
     price = client.post("/price-suggestions", json=ITEM.model_dump())
     assert draft.status_code == price.status_code == 503
-    assert "saved example" in draft.json()["detail"]["message"]
-    assert "still editable" in price.json()["detail"]["message"]
+    assert "enter the details yourself" in draft.json()["detail"]["message"]
+    assert "Retail lookup unavailable" in price.json()["detail"]["message"]
 
 
 def test_estimate_uses_only_current_verified_retail_offers():
@@ -238,7 +265,7 @@ def test_estimate_uses_only_current_verified_retail_offers():
     assert [row["cents"] for row in samples] == [1700, 2299]
     quote = estimate(samples, ITEM, TODAY, listing_prices.search_suggestions(result))
     assert (quote["amount"], quote["sampleCount"], quote["basis"]) == (
-        12,
+        10,
         2,
         "new retail",
     )
@@ -262,7 +289,8 @@ def test_price_route_uses_a_single_retail_source(
 
     monkeypatch.setattr(listing_prices, "interact", interact)
     response = client.post(
-        "/price-suggestions", json={**ITEM.model_dump(), "condition": condition}
+        "/price-suggestions",
+        json={**ITEM.model_dump(), "condition": condition, "wear": ""},
     )
     assert response.status_code == 200
     quote = response.json()

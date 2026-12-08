@@ -385,9 +385,6 @@
 }
 .sell-reorder { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); font-size: var(--font-size-xs); }
 .sell-reorder button { background: none; border: 0; text-decoration: underline; min-height: var(--touch-target); cursor: pointer; }
-.sell-more { border-block: 1px solid var(--color-border); padding-block: var(--space-2); }
-.sell-more summary { cursor: pointer; font-weight: var(--font-weight-bold); padding-block: var(--space-3); }
-.sell-more[open] .sell-fields { padding-bottom: var(--space-3); }
 
 /* ---- drafting state ---- */
 .sell-status:empty {
@@ -460,7 +457,7 @@
   }
 }
 
-/* ---- mode and duration options ---- */
+/* ---- sale mode and auction duration ---- */
 .sell-options {
   display: grid;
   gap: var(--space-2);
@@ -472,9 +469,41 @@
   }
 }
 
-.sell-options--inline {
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+.sell-duration {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
 }
+
+.sell-duration__control { position: relative; }
+.sell-duration__control .input { width: 100%; min-width: 0; padding-right: 2.25rem; }
+.sell-duration__control::after {
+  content: '';
+  position: absolute;
+  right: .75rem;
+  top: 45%;
+  width: .45rem;
+  height: .45rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.sell-duration__picker {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  width: 2rem;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: transparent;
+  cursor: pointer;
+}
+.sell-duration__picker option { color: var(--color-text); background: var(--color-surface); }
+.sell-duration__picker:focus-visible { outline: 2px solid var(--focus-ring-color); }
 
 .sell-option {
   position: relative;
@@ -515,15 +544,6 @@
   border: 2px solid var(--color-border-input);
   border-radius: 50%;
   background: var(--color-surface);
-}
-
-.sell-option--compact .sell-option__label {
-  justify-content: center;
-}
-
-.sell-option--compact .sell-option__label::before {
-  top: 50%;
-  transform: translateY(-50%);
 }
 
 .sell-option__label:hover {

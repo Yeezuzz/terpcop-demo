@@ -26,7 +26,9 @@ export interface SellFormValues {
   // Raw text of the price field. Only used once the seller has typed a price.
   price: string;
   priceTouched: boolean;
-  durationMinutes: number;
+  auctionDays: string;
+  auctionHours: string;
+  auctionMinutes: string;
   pickupLocation: string;
   // datetime-local values (local time, "YYYY-MM-DDTHH:mm").
   pickupWindowStart: string;
@@ -47,7 +49,9 @@ export type FieldName =
   | 'damage'
   | 'mode'
   | 'price'
-  | 'durationMinutes'
+  | 'auctionDays'
+  | 'auctionHours'
+  | 'auctionMinutes'
   | 'pickupLocation'
   | 'pickupWindowStart'
   | 'pickupWindowEnd';
@@ -67,20 +71,41 @@ export const FIELD_ORDER: FieldName[] = [
   'size',
   'mode',
   'price',
-  'durationMinutes',
+  'auctionDays',
+  'auctionHours',
+  'auctionMinutes',
   'pickupLocation',
   'pickupWindowStart',
   'pickupWindowEnd',
 ];
 
-export const DURATION_OPTIONS = [
-  { minutes: 1, duration: '1 minute', hint: 'rehearsal' },
-  { minutes: 2, duration: '2 minutes', hint: 'demo' },
-  { minutes: 60, duration: '1 hour' },
-  { minutes: 1440, duration: '1 day' },
-].map(({ minutes, duration, hint }) => ({
-  minutes, duration, label: hint ? `${duration} (${hint})` : duration,
-}));
+export const AUCTION_UNITS = [
+  { field: 'auctionDays', label: 'Days', max: 30, seconds: 86400 },
+  { field: 'auctionHours', label: 'Hours', max: 23, seconds: 3600 },
+  { field: 'auctionMinutes', label: 'Minutes', max: 59, seconds: 60 },
+] as const;
+
+function validDurationPart(value: string, max: number) {
+  return /^\d+$/.test(value) && Number(value) <= max;
+}
+
+export function auctionDurationSeconds(values: SellFormValues): number | null {
+  let total = 0;
+  for (const { field, max, seconds } of AUCTION_UNITS) {
+    if (!validDurationPart(values[field], max)) return null;
+    total += Number(values[field]) * seconds;
+  }
+  return total || null;
+}
+
+export function auctionDurationLabel(values: SellFormValues): string {
+  if (!auctionDurationSeconds(values)) return '';
+  return AUCTION_UNITS.flatMap(({ field, label }) => {
+    const count = Number(values[field]);
+    const unit = label.toLowerCase();
+    return count ? [`${count} ${count === 1 ? unit.slice(0, -1) : unit}`] : [];
+  }).join(' ');
+}
 
 export const MODE_OPTIONS: Array<{ mode: SellFormValues['mode']; label: string; hint: string }> = [
   { mode: 'fixed', label: 'Fixed price', hint: 'Set an asking price for your item.' },
@@ -142,7 +167,9 @@ export function initialValues(): SellFormValues {
     mode: 'fixed',
     price: '',
     priceTouched: false,
-    durationMinutes: 2,
+    auctionDays: '0',
+    auctionHours: '1',
+    auctionMinutes: '0',
     pickupLocation: '',
     pickupWindowStart: slot.start,
     pickupWindowEnd: slot.end,
@@ -172,7 +199,9 @@ export function applyDraft(values: SellFormValues, draft: ListingDraft): SellFor
     category: SELL_CATEGORIES.find((item) => item.toLowerCase() === draft.category.toLowerCase()) ?? '',
     dropId: draft.suggestedDropId ?? '',
     size: sizeRequired(draft.category) ? values.size || draft.size || '' : '',
-    condition: values.condition,
+    // Filename-based drafts and saved examples have no photo assessment.
+    condition: draft.damage !== undefined ? draft.condition : values.condition,
+    damage: draft.damage ?? values.damage,
     brand: values.brand || draft.brand || '',
     color: values.color || draft.color || '',
   };
@@ -204,11 +233,14 @@ export function validate(
   if (!MODE_OPTIONS.some((option) => option.mode === values.mode)) {
     errors.mode = 'Choose fixed price or auction.';
   }
-  if (
-    values.mode === 'auction' &&
-    !DURATION_OPTIONS.some((option) => option.minutes === values.durationMinutes)
-  ) {
-    errors.durationMinutes = 'Choose an auction length.';
+  const duration = auctionDurationSeconds(values);
+  if (values.mode === 'auction' && duration === null) {
+    for (const { field, max } of AUCTION_UNITS) {
+      if (!validDurationPart(values[field], max)) errors[field] = `Enter a whole number from 0 to ${max}.`;
+    }
+    if (!AUCTION_UNITS.some(({ field }) => errors[field])) {
+      errors.auctionMinutes = 'Set an auction length of at least one minute.';
+    }
   }
   if (!values.title.trim()) errors.title = 'Add a title.';
   if (!values.damage.trim()) errors.damage = 'Describe the damage or enter “None”.';
@@ -230,8 +262,8 @@ export function validate(
     if (start.getTime() <= now.getTime()) {
       errors.pickupWindowStart = 'Pick a start time that has not passed.';
     } else if (
-      values.mode === 'auction' &&
-      start.getTime() < now.getTime() + values.durationMinutes * 60_000
+      values.mode === 'auction' && duration !== null &&
+      start.getTime() < now.getTime() + duration * 1000
     ) {
       errors.pickupWindowStart = 'Start the pickup window after the auction ends.';
     }
@@ -270,7 +302,7 @@ export function toPublishInput(
     dropId: values.dropId === '' ? null : values.dropId,
     mode: values.mode,
     price: parsePrice(priceText),
-    durationMinutes: values.mode === 'auction' ? values.durationMinutes : null,
+    durationSeconds: values.mode === 'auction' ? auctionDurationSeconds(values) : null,
     photos,
     pickupLocation: values.pickupLocation.trim(),
     pickupWindowStart: start ? start.toISOString() : '',

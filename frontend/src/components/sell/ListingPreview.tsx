@@ -4,7 +4,7 @@ import type { Drop } from '../../types';
 import ListingGallery from '../ListingGallery';
 import ListingFacts from '../listing/ListingFacts';
 import '../listing/listing.css';
-import { DURATION_OPTIONS, draftPickupWindow, listingDescription, parsePrice, type SellFormValues } from './sellForm';
+import { auctionDurationLabel, draftPickupWindow, listingDescription, parsePrice, type SellFormValues } from './sellForm';
 import type { useListingPhotos } from './useListingPhotos';
 
 interface ListingPreviewProps {
@@ -19,7 +19,7 @@ export default function ListingPreview({ values, priceText, gallery, sellerName,
   const title = values.title.trim() || 'Listing title';
   const amount = parsePrice(priceText);
   const auction = values.mode === 'auction';
-  const duration = auction && DURATION_OPTIONS.find((option) => option.minutes === values.durationMinutes)?.duration;
+  const duration = auction && auctionDurationLabel(values);
   const category = drop ? `${drop.name} · ${formatDropDate(drop.date)}` : values.category;
   const pickupLocation = isLiveDemo ? null : values.pickupLocation.trim();
   const pickupWindow = pickupLocation ? draftPickupWindow(values) : undefined;

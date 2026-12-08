@@ -1,6 +1,6 @@
 # TerpCop project brief and working plan
 
-Updated December 7, 2026. Start here for planning and coding in `terpcop-demo`.
+Updated December 8, 2026. Start here for planning and coding in `terpcop-demo`.
 This is a condensed handoff, not a transcript or proof of hosted deployment.
 Keep current decisions here so future work needs only the relevant source files.
 
@@ -12,7 +12,7 @@ The photo-first frontend branch builds on the published-photo branch. Search, ca
 
 The photo branch connects Sell, Home and detail through ordered public Supabase Storage JPEGs. [Hosted setup](hosted-demo.md) requires the photo migration, bucket and server-only secret before rollout. Verified on disposable Supabase. Hosted configuration and legacy photo backfill remain separate. Earlier generic-image notes below describe previous builds.
 
-Nihal currently owns listing photo uploads and hosted photo setup. The December 7 read-only check found both the photo batch table and the listing-photos bucket missing. The local backend now loads its Storage writer key. Nihal will verify publication and buyer gallery readback after hosted setup.
+Nihal currently owns listing photo uploads. On December 8, a read-only check of TerpCop DB confirmed the photo batch table, the public JPEG-only listing-photos bucket with a 512 KiB limit, and one published single-photo batch. Its photo returned JPEG bytes anonymously from the buyer-facing URL. Hosted multi-photo readback is still unverified.
 
 ## Hosted demo decision · December 6
 
@@ -31,7 +31,11 @@ Use **TerpCop DB** for hosted Auth and Postgres, with FastAPI and Vite on the pr
 
 After upload, the seller preview shows the ordered gallery beside the buyer-facing details and stacks them on narrow cards. The viewed photo follows its editor ID through drafts and reordering. Publishing saves the full gallery in order. Gemini receives the first photo. The preview shares the buyer listing’s description and pickup display, including the public campus-member identity and private pickup message in live mode.
 
-The current seller form omits the original purchase price. Live pricing uses verified retail offers for the exact item and adjusts for the condition selected on the form. Sellers can review the sources and edit their asking price. See the [pricing rules](photo-to-listing.md#what-the-estimate-means).
+Generate listing opens Check the details with an editable condition, known damage, color and brand. Gemini adds clear cover-photo wear to the seller’s report. Fixed price and auction share a suggestion based on new retail, condition and disclosed damage. Gemini checks current retail automatically when it identifies the item. The price field explains the estimate. A verified retail baseline supersedes the photo estimate, and a typed amount survives late quotes and assessment edits. See the [pricing rules](photo-to-listing.md#what-the-estimate-means).
+
+Auction sellers type or select days (0–30), hours (0–23) and minutes (0–59). New auctions default to one hour. The live service starts the duration when it inserts the auction after photo upload. Pickup suggestions use the shared campus list and sellers can also enter a custom location.
+
+December 8 verification used two synthetic blue Owala bottle photos and live Gemini drafts. At the same $38 estimated retail, the clean bottle stayed New / None ($34) and the visibly dented bottle became Fair ($11). Chrome checks replayed those drafts with controlled retail quotes and intercepted publication. They covered the starting bid, leak disclosure, capacity, review edits, manual price and cover replacement.
 
 The product is a year-round UMD marketplace for furniture, textbooks, electronics and clothing, with public campus pickup. Drops are optional. Use the existing React/TypeScript components and warm neutral/Maryland red design tokens.
 

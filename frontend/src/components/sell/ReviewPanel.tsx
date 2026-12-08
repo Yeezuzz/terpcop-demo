@@ -3,7 +3,7 @@ import { isLiveDemo } from '../../api/mode';
 import type { Drop } from '../../types';
 import Button from '../Button';
 import {
-  DURATION_OPTIONS,
+  auctionDurationLabel,
   MODE_OPTIONS,
   draftPickupWindow,
   parsePrice,
@@ -34,7 +34,7 @@ export default function ReviewPanel({
   const drop = drops.find((item) => item.id === values.dropId);
   const modeLabel = MODE_OPTIONS.find((option) => option.mode === values.mode)?.label ?? '';
   const price = parsePrice(priceText);
-  const duration = DURATION_OPTIONS.find((option) => option.minutes === values.durationMinutes);
+  const duration = auctionDurationLabel(values);
 
   const amount = price !== null ? formatMoney(price) : 'Not set';
   const priceLine = values.mode === 'auction' ? `Starting bid ${amount}` : amount;
@@ -67,7 +67,7 @@ export default function ReviewPanel({
           <dt>Format</dt>
           <dd>
             {modeLabel}
-            {values.mode === 'auction' && duration ? `, ${duration.label}` : ''}
+            {values.mode === 'auction' && duration ? `, ${duration}` : ''}
           </dd>
         </div>
         <div>

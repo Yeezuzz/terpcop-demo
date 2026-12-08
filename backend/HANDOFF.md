@@ -29,6 +29,8 @@ Example response fields, also returned by the browse routes:
 }
 ```
 
+The seller form sends the selected days, hours and minutes as `auction_duration_seconds` in place of `auction_deadline`. PostgreSQL starts that duration when it creates the auction after photo upload. Existing clients can still supply an absolute deadline.
+
 For fixed price, send `paid` / `fixed` and a positive price. For a giveaway, send `giveaway` / `claim` and `"0.00"`. Both omit `auction_deadline` and map to catalog `selling_type: "DIRECT"`. If a client still sends `selling_type`, it must match the mode. The seller may patch descriptive fields on an available linked listing. The seller, price, sale mode, deadline, pickup terms, and commerce-managed status are fixed after publishing.
 
 **Aathy** owns browse, bid polling, finalization, and pickup. Keep the bigint `id` for the browse route and use the `commerce_listing_id` UUID in the requests below. Save the purchase UUID from the winning poll response for checkout.

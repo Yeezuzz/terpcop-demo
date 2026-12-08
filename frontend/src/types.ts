@@ -138,9 +138,12 @@ export interface ListingDraft {
   source: 'live' | 'saved';
   brand?: string;
   color?: string;
-  visibleWear?: string;
+  damage?: string;
   pricingIdentity?: string;
-  questions?: string[];
+  priceEstimate?: {
+    retailUsd: number;
+    askingByCondition: Record<Condition, number>;
+  } | null;
 }
 
 export interface DraftFacts {
@@ -165,6 +168,7 @@ export interface LivePriceInput {
 export type ComparablePriceType = 'used sold' | 'used asking' | 'new retail';
 
 export interface LivePriceQuote {
+  retailUsd: number | null;
   amount: number | null;
   lowCents: number | null;
   highCents: number | null;
@@ -249,7 +253,7 @@ export interface PublishListingInput {
   // Required for 'fixed' and 'auction'; ignored for 'free'.
   price: number | null;
   // Required for 'auction'.
-  durationMinutes: number | null;
+  durationSeconds: number | null;
   photos: string[];
   pickupLocation: string;
   pickupWindowStart: string;
@@ -292,7 +296,7 @@ export class ApiError extends Error {
 
 export const PICKUP_SPOTS = [
   'Stamp Student Union',
-  'McKeldin Library front steps',
-  'Eppley Recreation Center lobby',
-  'Xfinity Center main entrance',
+  'McKeldin Library Front Steps',
+  'Xfinity Center Main Entrance',
+  'Eppley Recreation Center Lobby',
 ] as const;

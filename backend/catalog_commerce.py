@@ -70,6 +70,9 @@ class ListingCreate(BaseModel):
     pickup_start: AwareDatetime
     pickup_end: AwareDatetime
     auction_deadline: AwareDatetime | None = None
+    auction_duration_seconds: int | None = Field(
+        default=None, strict=True, ge=1, le=(31 * 24 * 60 - 1) * 60
+    )
 
     @property
     def catalog_selling_type(self):
@@ -82,8 +85,14 @@ class ListingCreate(BaseModel):
                 raise ValueError("Giveaways must be free claims")
         elif self.sale_mode == "claim" or self.asking_price == 0:
             raise ValueError("Paid listings need a positive auction or fixed price")
-        if (self.sale_mode == "auction") != (self.auction_deadline is not None):
-            raise ValueError("An auction deadline is required only for auctions")
+        timing_fields = sum(
+            value is not None
+            for value in (self.auction_deadline, self.auction_duration_seconds)
+        )
+        if timing_fields != (1 if self.sale_mode == "auction" else 0):
+            raise ValueError(
+                "Supply exactly one deadline or duration for an auction only"
+            )
         if self.pickup_start >= self.pickup_end:
             raise ValueError("Pickup must end after it starts")
         if (
@@ -140,11 +149,20 @@ async def publish(session, listing: ListingCreate, auth_user_id: UUID):
         values,
     )
     if listing.sale_mode == "auction":
-        await session.execute(
+        deadline = await session.scalar(
             text("""INSERT INTO commerce.auctions (listing_id,deadline,starting_price_cents)
-                VALUES (:commerce_listing_id,:auction_deadline,:price_cents)"""),
+                VALUES (:commerce_listing_id,
+                    COALESCE(CAST(:auction_deadline AS timestamptz),
+                             clock_timestamp() + make_interval(secs => CAST(:auction_duration_seconds AS double precision))),
+                    :price_cents)
+                RETURNING deadline"""),
             values,
         )
+        if (
+            listing.auction_duration_seconds is not None
+            and deadline > listing.pickup_start
+        ):
+            fail(422, "Start the pickup window after the auction ends.")
     return await catalog_listing(session, catalog_id)
 
 
