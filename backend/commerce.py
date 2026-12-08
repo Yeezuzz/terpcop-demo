@@ -1,5 +1,6 @@
 """Postgres-only commerce rules. Jason's catalog writes the listing contract."""
 
+import json
 import os
 from uuid import UUID
 
@@ -294,6 +295,25 @@ class Commerce:
                     "pickup_end",
                 )
             }
+
+    def purchases(self, token):
+        """The verified caller's purchases as buyer, newest first. Read-only."""
+        user = self.auth(token)
+        with Session(self.engine) as s, s.begin():
+            s.execute(text("SET TRANSACTION READ ONLY"))
+            # Lets the account-history RLS policy check this caller too.
+            s.execute(
+                text("SELECT set_config('request.jwt.claims', :claims, true)"),
+                {"claims": json.dumps({"sub": str(user)})},
+            )
+            rows = s.execute(
+                text("""SELECT id, listing_id, seller_id, amount_cents, source,
+                    payment_label, pickup_location, pickup_start, pickup_end, created_at
+                FROM commerce.purchases WHERE buyer_id=:user
+                ORDER BY created_at DESC, id DESC"""),
+                {"user": user},
+            )
+            return [dict(row) for row in rows.mappings()]
 
     def checkout(self, purchase_id, token, submit=False):
         user = self.auth(token)

@@ -10,6 +10,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
@@ -601,6 +602,66 @@ def buy(listing_id: UUID, authorization: str | None = Header(default=None)):
 @app.post("/listings/{listing_id}/claim")
 def claim(listing_id: UUID, authorization: str | None = Header(default=None)):
     return service().acquire(listing_id, True, authorization)
+
+
+def history_row(purchase, listing, seller_names):
+    """One buyer-history entry. The pickup card is keyed by the catalog ID."""
+    return {
+        "purchase_id": purchase["id"],
+        "listing_id": listing["id"] if listing else None,
+        "pickup_id": listing["id"] if listing else None,
+        "title": listing["title"] if listing else "Listing unavailable",
+        "photos": listing["photos"] if listing else [],
+        "listing_status": listing["status"] if listing else None,
+        "seller_name": seller_names.get(listing["seller_id"]) if listing else None,
+        **{
+            key: purchase[key]
+            for key in (
+                "amount_cents",
+                "source",
+                "payment_label",
+                "pickup_location",
+                "pickup_start",
+                "pickup_end",
+                "created_at",
+            )
+        },
+    }
+
+
+@app.get("/me/purchases")
+async def my_purchases(
+    session: CatalogSession, authorization: str | None = Header(default=None)
+):
+    """Read-only buyer history: fixed buys, free claims and auctions won."""
+    purchases = await run_in_threadpool(service().purchases, authorization)
+    if not purchases:
+        return []
+    try:
+        listings = await session.execute(
+            text(
+                await listing_select(session)
+                + " WHERE l.commerce_listing_id = ANY(:ids)"
+            ),
+            {"ids": [purchase["listing_id"] for purchase in purchases]},
+        )
+        catalog = {
+            row["commerce_listing_id"]: catalog_row(row)
+            for row in listings.mappings().all()
+        }
+        sellers = await session.execute(
+            text(
+                "SELECT id, username FROM private.public_profiles WHERE id = ANY(:ids)"
+            ),
+            {"ids": list({listing["seller_id"] for listing in catalog.values()})},
+        )
+        seller_names = {row.id: row.username for row in sellers}
+    except SQLAlchemyError as exc:
+        raise_database_error(exc)
+    return [
+        history_row(purchase, catalog.get(purchase["listing_id"]), seller_names)
+        for purchase in purchases
+    ]
 
 
 @app.get("/purchases/{purchase_id}")

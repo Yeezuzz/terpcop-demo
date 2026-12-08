@@ -232,6 +232,29 @@ def test_free_validation(svc):
         )
 
 
+def test_purchase_history_is_buyer_only_and_read_only(svc):
+    fixed = seed(svc, "fixed")
+    free = seed(svc, "claim", "giveaway", 0)
+    won = seed(svc)
+    bought = svc.acquire(fixed, False, str(A))
+    claimed = svc.acquire(free, True, str(B))
+    svc.bid(won, 1000, str(A))
+    expire(svc, won)
+    svc.finalize(won, str(A))
+
+    mine = svc.purchases(str(A))
+    assert [row["listing_id"] for row in mine] == [won, fixed]
+    assert {row["source"] for row in mine} == {"fixed", "auction"}
+    assert mine[1]["id"] == bought["id"]
+    assert all("buyer_id" not in row for row in mine)
+    theirs = svc.purchases(str(B))
+    assert [row["id"] for row in theirs] == [claimed["id"]]
+    assert theirs[0]["amount_cents"] == 0
+    assert svc.purchases(str(SELLER)) == []
+    with svc.engine.connect() as c:
+        assert c.scalar(text("SELECT count(*) FROM commerce.purchases")) == 3
+
+
 def test_clock_after_wait_and_rollback(svc):
     listing = seed(svc)
     entered = Event()
