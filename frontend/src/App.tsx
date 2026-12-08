@@ -14,6 +14,7 @@ const WelcomePage = lazy(() => import('./pages/WelcomePage'));
 const DropPage = lazy(() => import('./pages/DropPage'));
 const ListingPage = lazy(() => import('./pages/ListingPage'));
 const SellPage = lazy(() => import('./pages/SellPage'));
+const HistoryPage = lazy(() => import('./pages/HistoryPage'));
 const PickupsPage = lazy(() => import('./pages/PickupsPage'));
 const PickupDetailPage = lazy(() => import('./pages/PickupDetailPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
@@ -109,6 +110,7 @@ function AppRoutes() {
           <Route path="/listings/:listingId" element={<ListingPage />} />
           <Route path={SIGN_IN_PATH} element={<SignInRoute />} />
           <Route path="/sell" element={<RequireSignIn><SellPage /></RequireSignIn>} />
+          <Route path="/history" element={<RequireSignIn><HistoryPage /></RequireSignIn>} />
           <Route path="/pickups" element={<RequireSignIn><PickupsPage /></RequireSignIn>} />
           <Route path="/pickups/:pickupId" element={<RequireSignIn><PickupDetailPage /></RequireSignIn>} />
           <Route path="*" element={<NotFoundPage />} />
