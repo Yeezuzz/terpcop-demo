@@ -18,6 +18,7 @@ import DetailsFields from '../components/sell/DetailsFields';
 import ListingCardBody from '../components/ListingCardBody';
 import SellerShelf from '../components/sell/SellerShelf';
 import { formatMoney } from '../format';
+import { SHOP_PATH } from '../marketplaceRoutes';
 import ListingPreview from '../components/sell/ListingPreview';
 import LivePricing from '../components/sell/LivePricing';
 import { useListingPhotos } from '../components/sell/useListingPhotos';
@@ -374,7 +375,7 @@ export default function SellPage() {
           <h1 id="sell-success" tabIndex={-1}>Your listing is published</h1>
           <div className="sell-draft-actions">
             <Link className={buttonClassName('primary')} to={`/listings/${publishedListing.id}`}>View listing</Link>
-            <Link className={buttonClassName('ghost')} to="/">Browse marketplace</Link>
+            <Link className={buttonClassName('ghost')} to={SHOP_PATH}>Browse marketplace</Link>
           </div>
         </div>
         <div className="sell-success__shelf">

@@ -1,0 +1,31 @@
+.welcome-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+  align-items: center;
+  width: min(calc(100% - 2 * var(--page-gutter)), var(--content-max));
+  min-height: calc(max(520px, 100svh) - var(--topbar-height) - var(--space-7));
+  margin-inline: auto;
+  padding-block: clamp(32px, 7vh, 72px);
+}
+
+.welcome-screen__copy {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+}
+
+.welcome-screen__turtle { width: 44px; height: auto; }
+.welcome-screen .wordmark { font-size: clamp(72px, 10.7vw, 166px); }
+.welcome-screen__copy p { color: var(--color-text-muted); font-size: var(--font-size-lg); }
+.welcome-screen__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+
+@media (max-width: 700px) {
+  .welcome-screen {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    align-content: start;
+    padding-block: var(--space-5);
+  }
+  .welcome-screen .wordmark { font-size: clamp(56px, 23vw, 128px); }
+  .welcome-screen__turtle { width: 38px; }
+}

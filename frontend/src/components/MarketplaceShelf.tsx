@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { categoryLabel, categorySearch, groupForSlug } from '../categories';
+import { SHOP_PATH } from '../marketplaceRoutes';
 import { Backpack, Headphones, Hoodie, Lamp, Laptop, Mug, Plant, Stool, Textbooks } from './ShelfObjects';
 import './marketplace-shelf.css';
 
@@ -132,7 +133,7 @@ export default function MarketplaceShelf() {
         };
         return (
           <Link key={slug} className={`shelf__link${at > initial ? ' shelf-arrival' : ''}`}
-            style={style} data-category={slug} aria-label={label} to={{ pathname: '/', search: categorySearch(params, group) }}
+            style={style} data-category={slug} aria-label={label} to={{ pathname: SHOP_PATH, search: categorySearch(params, group) }}
             state={{ showFeed: true, focusFeed: true }}>
             <span className="shelf__marker" aria-hidden="true">
               <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5"

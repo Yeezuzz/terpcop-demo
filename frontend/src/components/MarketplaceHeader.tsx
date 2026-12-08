@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useMatch } from 'react-router-dom';
 import { isLiveDemo } from '../api/mode';
+import { SHOP_PATH } from '../marketplaceRoutes';
 import { signOutDemo, useCurrentUser } from '../session';
 import { SIGN_IN_PATH, signInHref } from '../signInRedirect';
 import UserSwitcher from './UserSwitcher';
@@ -44,14 +45,15 @@ function Account() {
 
 export default function MarketplaceHeader() {
   const location = useLocation();
+  const inShop = Boolean(useMatch(SHOP_PATH));
   useLayoutEffect(() => {
-    if (location.pathname !== '/') window.scrollTo(0, 0);
-  }, [location.pathname]);
+    if (!inShop) window.scrollTo(0, 0);
+  }, [inShop, location.pathname]);
 
   return (
     <header className="market-header">
       <div className="market-header__inner">
-        <Link to="/" className="market-logo wordmark" aria-label="TerpCop home">Terp<span>Cop</span></Link>
+        <Link to={SHOP_PATH} className="market-logo wordmark" aria-label="TerpCop marketplace">Terp<span>Cop</span></Link>
         <MarketplaceSearch key={location.key} />
         <nav aria-label="Main" className="market-actions">
           <Link to="/sell" className="btn btn--primary market-sell">

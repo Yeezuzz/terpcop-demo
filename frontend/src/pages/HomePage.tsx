@@ -10,6 +10,7 @@ import { CATEGORY_GROUP_LIST, categoryLabel, categorySearch, groupForSlug } from
 import { browseListings } from '../browse';
 import type { ListingSummary } from '../types';
 import { useBrowsePosition } from '../hooks/useBrowsePosition';
+import { SHOP_PATH } from '../marketplaceRoutes';
 import './home.css';
 
 function Categories() {
@@ -32,7 +33,8 @@ function Categories() {
         const name = categoryLabel(group);
         return (
           <Link key={name} aria-current={selected === group ? 'page' : undefined}
-            to={{ pathname: '/', search: categorySearch(params, group) }} state={{ showFeed: true, focusFeed: true }}>
+            to={{ pathname: SHOP_PATH, search: categorySearch(params, group) }}
+            state={{ focusFeed: true }}>
             {!group && <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="currentColor">
               <path d="m8 2 2 5.5 5.5 2L10 12l-2 5.5L5.8 12 .5 9.5 5.8 7.5 8 2ZM16 0l1.1 2.7L20 4l-2.9 1.1L16 8l-1.2-2.9L12 4l2.8-1.3Z" />
             </svg>}
@@ -104,7 +106,7 @@ export default function HomePage() {
             </select>
           </label>
           {(selected || query) && <div className="feed-filters">
-            {query && <span>Matching “{query}”</span>}<Link to="/" state={{ showFeed: true }}>Clear filters</Link>
+            {query && <span>Matching “{query}”</span>}<Link to={SHOP_PATH} state={{ focusFeed: true }}>Clear filters</Link>
           </div>}
         </div>
         <Categories />

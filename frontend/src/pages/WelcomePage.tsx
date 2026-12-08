@@ -4,6 +4,7 @@ import { listListings } from '../api/client';
 import { buttonClassName } from '../components/buttonStyles';
 import ListingCard from '../components/ListingCard';
 import { useResource } from '../components/storefront/useResource';
+import { SHOP_PATH } from '../marketplaceRoutes';
 import { PICKUP_SPOTS } from '../types';
 import './welcome.css';
 
@@ -66,7 +67,7 @@ function FeaturedListings() {
   if (featured.status === 'error') {
     return (
       <p className="welcome-featured__note">
-        Listings are not loading right now. <Link to="/">Open the marketplace</Link> to try again.
+        Listings are not loading right now. <Link to={SHOP_PATH}>Open the marketplace</Link> to try again.
       </p>
     );
   }
@@ -102,8 +103,7 @@ function FeaturedListings() {
   );
 }
 
-// Landing page for first-time visitors and the pitch. The marketplace itself
-// stays at "/" so everyone can browse first.
+// The About TerpCop page remains available from the footer.
 export default function WelcomePage() {
   return (
     <div className="welcome">
@@ -119,7 +119,7 @@ export default function WelcomePage() {
             public spot on campus and pay in person.
           </p>
           <div className="welcome-hero__actions">
-            <Link to="/" className={buttonClassName('primary')}>
+            <Link to={SHOP_PATH} className={buttonClassName('primary')}>
               Browse listings
             </Link>
             <Link to="/sell" className="btn welcome-hero__secondary">
@@ -157,7 +157,7 @@ export default function WelcomePage() {
             <h2 id="featured-heading" className="welcome-section__title">
               Fresh on campus
             </h2>
-            <Link to="/" className="welcome-section__link">
+            <Link to={SHOP_PATH} className="welcome-section__link">
               See everything
             </Link>
           </div>
@@ -202,7 +202,7 @@ export default function WelcomePage() {
             <Link to="/sell" className={buttonClassName('primary')}>
               Sell an item
             </Link>
-            <Link to="/" className="btn welcome-hero__secondary">
+            <Link to={SHOP_PATH} className="btn welcome-hero__secondary">
               Browse listings
             </Link>
           </div>

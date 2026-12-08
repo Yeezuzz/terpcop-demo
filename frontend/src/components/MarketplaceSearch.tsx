@@ -1,9 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useMatch, useNavigate, useSearchParams } from 'react-router-dom';
 import { listListings } from '../api/client';
 import { browseListings } from '../browse';
 import { CATEGORY_GROUP_LIST, categoryLabel, categorySearch, groupForSlug, type CategoryGroup } from '../categories';
 import { formatMoney } from '../format';
+import { SHOP_PATH } from '../marketplaceRoutes';
 import type { ListingSummary } from '../types';
 import ListingPhoto from './ListingPhoto';
 import StatusPill from './StatusPill';
@@ -16,7 +17,8 @@ export default function MarketplaceSearch() {
   const location = useLocation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [value, setValue] = useState(params.get('q') ?? '');
+  const inShop = Boolean(useMatch(SHOP_PATH));
+  const [value, setValue] = useState(inShop ? params.get('q') ?? '' : '');
   const [expanded, setExpanded] = useState(false);
   const [active, setActive] = useState(-1);
   const [result, setResult] = useState<Result | null>(null);
@@ -24,8 +26,8 @@ export default function MarketplaceSearch() {
   const panel = useRef<HTMLDivElement>(null);
   const listId = useId();
   const keyword = value.trim();
-  const selected = groupForSlug(params.get('category'));
-  const sort = params.get('sort') ?? '';
+  const selected = inShop ? groupForSlug(params.get('category')) : null;
+  const sort = inShop ? params.get('sort') ?? '' : '';
 
   useEffect(() => {
     if (!expanded) return;
@@ -93,25 +95,25 @@ export default function MarketplaceSearch() {
   }
 
   function search(text: string) {
-    const next = new URLSearchParams(location.pathname === '/' ? params : undefined);
+    const next = new URLSearchParams(inShop ? params : undefined);
     if (text.trim()) next.set('q', text.trim());
     else next.delete('q');
     close();
-    navigate({ pathname: '/', search: next.toString() }, { state: { showFeed: true, focusFeed: true } });
+    navigate({ pathname: SHOP_PATH, search: next.toString() }, { state: { focusFeed: true } });
   }
 
   function open(suggestion: Suggestion) {
     close();
     if ('category' in suggestion) {
-      const next = new URLSearchParams(location.pathname === '/' ? params : undefined);
+      const next = new URLSearchParams(inShop ? params : undefined);
       next.delete('q');
-      navigate({ pathname: '/', search: categorySearch(next, suggestion.category) }, { state: { showFeed: true, focusFeed: true } });
+      navigate({ pathname: SHOP_PATH, search: categorySearch(next, suggestion.category) }, { state: { focusFeed: true } });
     } else {
-      const next = new URLSearchParams(location.pathname === '/' ? params : undefined);
+      const next = new URLSearchParams(inShop ? params : undefined);
       if (keyword) next.set('q', keyword);
       else next.delete('q');
       const query = next.toString();
-      const browse = query ? `/?${query}` : '/';
+      const browse = query ? `${SHOP_PATH}?${query}` : SHOP_PATH;
       const browseKey = browse === location.pathname + location.search ? location.key : undefined;
       navigate(`/listings/${suggestion.product.listing.id}`, { state: { browse, browseKey } });
     }
@@ -142,7 +144,7 @@ export default function MarketplaceSearch() {
           if (next.trim() !== keyword) setResult(null);
           setActive(-1);
           setExpanded(true);
-          if (!next && params.has('q')) search('');
+          if (!next && inShop && params.has('q')) search('');
         }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;

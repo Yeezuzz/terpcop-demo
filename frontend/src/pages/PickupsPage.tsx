@@ -7,6 +7,7 @@ import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
 import PickupListItem from '../components/pickups/PickupListItem';
 import '../components/pickups/pickups.css';
+import { SHOP_PATH } from '../marketplaceRoutes';
 import { useCurrentUser } from '../session';
 import type { PickupDetails } from '../types';
 
@@ -115,7 +116,7 @@ export default function PickupsPage() {
                 title="Nothing to pick up yet"
                 body="Claim a free item, reserve one, or win an auction. Your pickup card shows up here."
                 action={
-                  <Link to="/" className={buttonClassName('secondary')}>
+                  <Link to={SHOP_PATH} className={buttonClassName('secondary')}>
                     Browse listings
                   </Link>
                 }

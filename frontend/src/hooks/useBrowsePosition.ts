@@ -14,7 +14,7 @@ export function useBrowsePosition(loading: boolean) {
     const headerHeight = document.querySelector('header')?.offsetHeight ?? 0;
     const origin = location.state?.browseKey;
     const saved = positions.get(navigation === 'POP' ? location.key : origin);
-    const target = saved ?? (location.state?.showFeed || location.search ? feedTop - headerHeight : 0);
+    const target = saved ?? (location.state?.showFeed ? feedTop - headerHeight : 0);
 
     // Reserve the missing rows while a returning catalog request is in flight.
     // Otherwise the browser clamps a deep scroll to the short loading screen.

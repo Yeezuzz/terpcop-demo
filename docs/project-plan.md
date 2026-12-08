@@ -4,9 +4,9 @@ Updated December 7, 2026. Start here for planning and coding in `terpcop-demo`.
 This is a condensed handoff, not a transcript or proof of hosted deployment.
 Keep current decisions here so future work needs only the relevant source files.
 
-## Homepage and laptop rehearsal
+## Welcome, marketplace, and laptop rehearsal
 
-The compact homepage banner uses hosted catalog photos and respects reduced motion. The [hosted demo guide](hosted-demo.md#five-minute-laptop-demo) has the laptop cue sheet, image file, manual entry fallback, and buyer gallery check.
+Signed-out visitors start at `/` with the original TerpCop wordmark, turtle, and animated shelf. Guests and signed-in users can browse `/shop`. Existing root browse URLs with search, category, or sort redirect to `/shop` with their parameters. The marketplace banner uses hosted catalog photos, respects reduced motion, and appears when there is no active keyword or category filter. The [hosted demo guide](hosted-demo.md#five-minute-laptop-demo) has the laptop cue sheet, image file, manual entry fallback, and buyer gallery check.
 
 ## Hosted demo inventory and search
 
