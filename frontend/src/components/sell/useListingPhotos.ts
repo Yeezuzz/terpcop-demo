@@ -78,7 +78,7 @@ export function useListingPhotos() {
     preparePhoto(pending.file).then((url) => {
       if (active) dispatch({ type: 'ready', id: pending.id, url });
     }).catch(() => {
-      if (active) dispatch({ type: 'remove', id: pending.id, error: `Could not read “${pending.file.name}”. Try taking it again or choose a JPEG, PNG, or WebP photo.` });
+      if (active) dispatch({ type: 'remove', id: pending.id, error: `Could not read “${pending.file.name}”. Try a JPG, PNG, or WebP image.` });
     });
     return () => { active = false; };
   }, [pending]);

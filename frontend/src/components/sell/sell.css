@@ -159,11 +159,6 @@
   top: 58.5%;
   transform: translate(-50%, -50%);
   width: max-content;
-  max-width: 91%;
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 7px;
 }
 .sell-photo-stage .sell-add-photo {
   display: inline-flex;
@@ -183,7 +178,6 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.sell-add-photo svg { flex: none; }
 .sell-photo__input:disabled + .sell-add-photo { opacity: .55; cursor: not-allowed; }
 .sell-photo-grid .sell-photo-actions { display: contents; }
 .sell-facts-panel > .field-hint { margin-top: 18px; }

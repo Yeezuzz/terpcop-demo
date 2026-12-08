@@ -4,9 +4,9 @@ Updated December 7, 2026. Start here for planning and coding in `terpcop-demo`.
 This is a condensed handoff, not a transcript or proof of hosted deployment.
 Keep current decisions here so future work needs only the relevant source files.
 
-## iPhone and homepage rehearsal
+## Homepage and laptop rehearsal
 
-The [iPhone cue sheet](iphone-demo.md) covers the private Wi-Fi proxy, rear-camera picker, prepared JPEG, manual draft fallback, and buyer photo readback. The compact homepage banner uses real catalog photos and respects reduced motion. Record the physical Safari rehearsal separately from laptop checks.
+The compact homepage banner uses hosted catalog photos and respects reduced motion. The [hosted demo guide](hosted-demo.md#five-minute-laptop-demo) has the laptop cue sheet, image file, manual entry fallback, and buyer gallery check.
 
 ## Hosted demo inventory and search
 

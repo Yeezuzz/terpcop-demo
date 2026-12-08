@@ -23,10 +23,6 @@ The picker compresses up to ten JPEGs. FastAPI validates and re-encodes them bef
 
 See the [inventory runbook](../backend/scripts/demo_inventory/README.md) for sample listings, Storage preflight, and safe replay.
 
-## iPhone rehearsal
-
-Follow the [private-network setup and five-minute cue sheet](iphone-demo.md). The laptop remains the FastAPI host and Safari reaches only the Vite proxy on the trusted network.
-
 ## Configure the laptop
 
 Use the same Dashboard project URL and publishable key in both files. The Auth URL is the standard HTTPS project URL ending in `.supabase.co`. Use the session pooler URI for the restricted database login from Jason, with TLS enabled. The database URL stays in the backend.
@@ -57,5 +53,14 @@ Run these in two separate terminals, using the versions in the lockfiles:
 | `frontend` | `bun install --frozen-lockfile` | `bun run dev --host 127.0.0.1 --port 5173 --strictPort` |
 
 Open [the frontend](http://127.0.0.1:5173). Check `/api/db/ping` and `/api/listings` through Vite. A green ping confirms connectivity only. In separate browser profiles, sign in as the seller and both buyers and verify that `/api/me` resolves the correct profile. With Jason’s approval to write demo records, publish a clearly named $10 rehearsal auction, browse it, place two $10 bids, finalize after expiry, and verify pickup as seller and winner. Check that the other buyer is denied. Record the commit and results. The saved draft works without Gemini. Publishing makes the selected product images public.
+
+## Five-minute laptop demo
+
+Before presenting, open Home and pre-sign in as the approved seller and buyer in separate browser sessions. Keep the offline Owala product photo ready at `.tools/photo-to-listing-inputs/owala.png` in the demo checkout. The pinned `c58ade6` build is the earlier laptop fallback.
+
+1. **0:00–0:35** Show Home, the animated catalog banner, and a keyword search.
+2. **0:35–2:00** In the seller window, open Sell and select **Choose photos**. Pick the offline Owala photo. If using several photos, put the cover first. Select **Generate listing**.
+3. **2:00–3:40** Review the draft and set the price manually. If Gemini is unavailable, select **Enter details myself** and keep the existing photo preview. For a publication rehearsal, use a title such as `REHEARSAL ONLY - Owala FreeSip`, the inventory demo notice, and a demo-only pickup note. Publish once and note the ID from **View listing**.
+4. **3:40–5:00** Search for the rehearsal title in the buyer window. Open and refresh the listing to confirm the cover. Existing demo listing **#8** has two hosted photos and is available for a read-only gallery walkthrough.
 
 If hosted preflight fails or a quick retry does not recover a live step, use the agreed fallback. Set `VITE_DEMO_MODE=mock`, restart Vite, and say **“This is the mock fallback.”** TerpCop DB is the only Supabase setup; there is no local Supabase fallback.

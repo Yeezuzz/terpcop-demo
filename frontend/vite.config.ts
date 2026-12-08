@@ -6,7 +6,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
-    // The LAN preview can serve frontend files only, even in a larger Git worktree.
+    // Restrict development file access to the frontend in this Git worktree.
     fs: { allow: [fileURLToPath(new URL('.', import.meta.url))] },
     // During development, forward /api/* to the FastAPI backend so the
     // browser only talks to the Vite server (no CORS setup needed).
