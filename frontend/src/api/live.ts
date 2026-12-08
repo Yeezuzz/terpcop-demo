@@ -1,6 +1,6 @@
 import { getAccessToken, getCurrentUserId, getProfile } from '../session';
 import {
-  ApiError, CATEGORIES, CONDITIONS,
+  ApiError, CATEGORIES, CONDITIONS, DEMO_LISTING_NOTICE,
   type ApiErrorCode, type Auction, type AuctionState, type Condition, type Listing, type ListingDetails,
   type ListingSummary, type ListListingsParams, type Pickup, type PickupDetails,
   type DraftFacts, type ListingDraft, type LivePriceInput, type LivePriceQuote, type PublishListingInput,
@@ -131,7 +131,7 @@ function summary(row: CatalogRow): ListingSummary {
     category: CATEGORIES.find((category) => category.toLowerCase() === row.category?.toLowerCase()) ?? (row.category || 'Other'),
     condition: CONDITIONS.find((condition) => condition === row.condition.toLowerCase()) ?? 'good',
     mode, price: mode === 'free' ? null : row.price_cents === null ? Number(row.asking_price) : row.price_cents / 100,
-    status, isDemo: false, photos: row.photos ?? [], size: null, dropId: null,
+    status, isDemo: row.description?.startsWith(DEMO_LISTING_NOTICE) ?? false, photos: row.photos ?? [], size: null, dropId: null,
     pickupLocation: '', pickupWindowStart: '', pickupWindowEnd: '', createdAt: row.created_at,
   };
   const auction: Auction | null = mode === 'auction' && row.auction_deadline ? {
@@ -157,12 +157,12 @@ function uuid(listing: Listing): string {
   return listing.commerceListingId;
 }
 
-export async function listListings(params: ListListingsParams): Promise<ListingSummary[]> {
+export async function listListings(params: ListListingsParams, signal?: AbortSignal): Promise<ListingSummary[]> {
   if (params.dropId || params.size) return [];
   const query = new URLSearchParams();
   if (params.q) query.set('q', params.q);
   if (!params.includeInactive) query.set('status', 'Available');
-  const rows = await request<CatalogRow[]>(`/listings?${query}`);
+  const rows = await request<CatalogRow[]>(`/listings?${query}`, 'GET', undefined, signal);
   return rows.slice(0, params.limit).map(summary);
 }
 

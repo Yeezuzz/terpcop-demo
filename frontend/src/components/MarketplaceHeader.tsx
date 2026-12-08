@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { isLiveDemo } from '../api/mode';
 import { signOutDemo, useCurrentUser } from '../session';
 import { SIGN_IN_PATH, signInHref } from '../signInRedirect';
 import UserSwitcher from './UserSwitcher';
 import MarketplaceShelf from './MarketplaceShelf';
+import MarketplaceSearch from './MarketplaceSearch';
 import './marketplace-header.css';
 
 function ProfileIcon() {
@@ -44,18 +45,9 @@ function Account() {
 
 export default function MarketplaceHeader() {
   const location = useLocation();
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
   const home = location.pathname === '/';
-  const query = params.get('q') ?? '';
   const header = useRef<HTMLElement>(null);
   const spacer = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-
-  useLayoutEffect(() => {
-    if (input.current && input.current.value !== query) input.current.value = query;
-  }, [query, location.pathname]);
-
   useLayoutEffect(() => {
     if (!home) {
       window.scrollTo(0, 0);
@@ -95,13 +87,6 @@ export default function MarketplaceHeader() {
     };
   }, [home, location.pathname]);
 
-  function search(value: string) {
-    const next = new URLSearchParams(home ? params : undefined);
-    if (value.trim()) next.set('q', value.trim());
-    else next.delete('q');
-    navigate({ pathname: '/', search: next.toString() }, { state: { showFeed: true } });
-  }
-
   return (
     <>
       <header ref={header} className={`market-header${home ? ' market-header--home' : ''}`}>
@@ -115,22 +100,7 @@ export default function MarketplaceHeader() {
             </g>
           </svg>}
           <Link to="/" className="market-logo wordmark" aria-label="TerpCop home">Terp<span>Cop</span></Link>
-          <form className="market-search" role="search" onSubmit={(event) => {
-            event.preventDefault();
-            if (input.current) search(input.current.value);
-          }}>
-            <svg className="market-search__icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <circle cx="10.5" cy="10.5" r="6.8" /><path d="m16 16 5 5" strokeLinecap="round" />
-            </svg>
-            <input ref={input} name="q" type="search" enterKeyHint="search" defaultValue={query}
-              aria-label="Search marketplace" placeholder="Find Anything"
-              onChange={(event) => { if (!event.target.value && query) search(''); }} />
-            <button type="submit" aria-label="Submit search">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M20 5v7a2 2 0 0 1-2 2H5m5-5-5 5 5 5" />
-              </svg>
-            </button>
-          </form>
+          <MarketplaceSearch key={location.key} />
           <nav aria-label="Main" className="market-actions">
             <Link to="/sell" className="btn btn--primary market-sell">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M8 2v12M2 8h12" /></svg>Sell

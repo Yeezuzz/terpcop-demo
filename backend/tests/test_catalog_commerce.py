@@ -467,3 +467,27 @@ def test_ordered_gallery_and_retry(catalog, monkeypatch):
             )
             == 0
         )
+
+
+def test_search_matches_words_across_fields_without_sql_wildcards(catalog):
+    client, _, seller, _, _, _ = catalog
+    body = {
+        **draft(),
+        "title": "Maryland hoodie, navy",
+        "description": "Campus pullover",
+        "category": "Men's Clothing & Shoes",
+    }
+    response = client.post("/listings", json=body, headers=headers(seller))
+    assert response.status_code == 201
+    listing_id = response.json()["id"]
+
+    def results(query):
+        response = client.get("/listings", params={"q": query, "status": "Available"})
+        assert response.status_code == 200
+        return {listing["id"] for listing in response.json()}
+
+    assert listing_id in results("NAVY hoodie")
+    assert listing_id in results("clothing pullover navy")
+    assert listing_id not in results("navy nonexistent")
+    assert listing_id not in results("navy %")
+    assert listing_id not in results("navy _")

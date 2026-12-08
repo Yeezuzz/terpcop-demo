@@ -153,14 +153,15 @@ function visiblePickupId(db: MockDatabase, listingId: string, actingUserId: User
   return pickup.buyerId === actingUserId || pickup.sellerId === actingUserId ? pickup.id : null;
 }
 
-function matchesQuery(listing: Listing, drop: Drop | undefined, q: string): boolean {
-  const haystack = [listing.title, listing.description, listing.category, drop?.name ?? '']
+function matchesQuery(listing: Listing, q: string): boolean {
+  const haystack = [listing.title, listing.description, listing.category]
     .join(' ')
     .toLowerCase();
   return q
     .toLowerCase()
     .split(/\s+/)
     .filter(Boolean)
+    .slice(0, 20)
     .every((term) => haystack.includes(term));
 }
 
@@ -195,11 +196,7 @@ export async function listListings(params: ListListingsParams = {}): Promise<Lis
     .filter((listing) => params.includeInactive || listing.status === 'active')
     .filter((listing) => !params.dropId || listing.dropId === params.dropId)
     .filter((listing) => !params.size || listing.size === params.size)
-    .filter((listing) => {
-      if (!q) return true;
-      const drop = db.drops.find((item) => item.id === listing.dropId);
-      return matchesQuery(listing, drop, q);
-    })
+    .filter((listing) => !q || matchesQuery(listing, q))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, params.limit ?? Number.POSITIVE_INFINITY)
     .map((listing) => ({ listing, auction: findAuction(db, listing.id) }));

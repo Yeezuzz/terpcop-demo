@@ -4,6 +4,10 @@ Updated December 7, 2026. Start here for planning and coding in `terpcop-demo`.
 This is a condensed handoff, not a transcript or proof of hosted deployment.
 Keep current decisions here so future work needs only the relevant source files.
 
+## Hosted demo inventory and search
+
+The [hackathon inventory](../backend/scripts/demo_inventory/README.md) adds 50 marked samples across 17 seller categories. The importer checkpoints stable draft IDs and their hosted catalog IDs. The search box suggests categories and current products, and submits to the shareable browse URL. Live and mock search require each typed word to match somewhere in the title, description, or category.
+
 ## Marketplace frontend · December 7
 
 The photo-first frontend branch builds on the published-photo branch. Search, category and sort use URL parameters. Ending soon includes up to four open auctions in their last hour. Live cards show the starting amount from the catalog and signed-in details poll for the current bid. Visual review used original fixtures on disposable local Supabase only. The hosted prerequisites below still apply.

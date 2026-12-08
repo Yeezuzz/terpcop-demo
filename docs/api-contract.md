@@ -76,7 +76,7 @@ mock in `frontend/src/api/mock.ts`. Types referenced below are defined in
 | | |
 |---|---|
 | Method and path | `GET /api/listings?dropId=&q=&size=&includeInactive=&limit=` |
-| Request | all query params optional. `q` matches title, description, category, and drop name (every word must match). `size` is one of `XS S M L XL XXL`. `includeInactive=false` (default) returns only `active` listings. |
+| Request | all query params optional. `q` matches title, description, and category case-insensitively in both live and mock mode. Every word (up to 20) must match and word order does not matter. `size` is one of `XS S M L XL XXL`. `includeInactive=false` (default) returns only `active` listings. |
 | Response | `ListingSummary[]` (`{ listing, auction }`), newest first. `auction` is null unless mode is `auction`. |
 | Errors | `VALIDATION_ERROR` for an unknown size |
 

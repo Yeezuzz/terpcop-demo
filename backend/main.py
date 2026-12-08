@@ -331,9 +331,12 @@ async def list_listings(
         if value is not None:
             filters.append(f"l.{field} = :{field}")
             params[field] = value
-    if q:
-        filters.append("(l.title ILIKE :q OR l.description ILIKE :q)")
-        params["q"] = f"%{q}%"
+    for index, word in enumerate((q or "").split()[:20]):
+        name = f"word_{index}"
+        filters.append(
+            f"position(lower(:{name}) in lower(concat_ws(' ', l.title, l.description, l.category))) > 0"
+        )
+        params[name] = word
     where_clause = f"WHERE {' AND '.join(filters)}" if filters else ""
     try:
         result = await session.execute(

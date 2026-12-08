@@ -124,7 +124,7 @@ export default function ListingPage() {
             {listing.catalogStatus && <li className="listing-page-tag">{listing.catalogStatus}</li>}
             {listing.isDemo && (
               <li>
-                <StatusPill status="demo" label="Demo listing" />
+                <StatusPill status="demo" label="Demo" />
               </li>
             )}
           </ul>

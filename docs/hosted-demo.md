@@ -19,6 +19,10 @@ Nihal owns listing photo uploads and verifies this setup.
 
 The picker compresses up to ten JPEGs. FastAPI validates and re-encodes them before writing `<batch UUID>/0.jpg`, `1.jpg` and so on. Retry in the same editor after an error. The seller and draft ID identify one publication even if the success response is lost. Unpublished files are removed on failure. After an outage or interrupted process, FastAPI retries cleanup at startup and every five minutes for batches older than five minutes. Keep it running until Storage recovers. Never delete Storage rows directly in SQL.
 
+## Hackathon demo inventory
+
+See the [inventory runbook](../backend/scripts/demo_inventory/README.md) for sample listings, Storage preflight, and safe replay.
+
 ## Configure the laptop
 
 Use the same Dashboard project URL and publishable key in both files. The Auth URL is the standard HTTPS project URL ending in `.supabase.co`. Use the session pooler URI for the restricted database login from Jason, with TLS enabled. The database URL stays in the backend.

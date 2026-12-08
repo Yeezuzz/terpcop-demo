@@ -6,7 +6,7 @@ import SizeBadge from './SizeBadge';
 import StatusPill from './StatusPill';
 
 type CardItem = Pick<Listing, 'id' | 'photos' | 'title' | 'mode' | 'price' | 'size' | 'condition'>
-  & Partial<Pick<Listing, 'status'>>;
+  & Partial<Pick<Listing, 'status' | 'isDemo'>>;
 
 export default function ListingCardBody({ listing, auction, startingBid = false, missingPrice = 'Price unavailable' }: {
   listing: CardItem;
@@ -32,6 +32,7 @@ export default function ListingCardBody({ listing, auction, startingBid = false,
       <div className="listing-card__meta">
         <strong className="price">{listing.mode === 'free' ? 'Free' : amount === null ? missingPrice : formatMoney(amount)}</strong>
         {(auction || startingBid) && <span>{auction?.currentHighBid == null ? 'Starting bid' : 'Current bid'}</span>}
+        {listing.isDemo && <StatusPill status="demo" label="Demo" />}
         {listing.size && <SizeBadge size={listing.size} />}
       </div>
       <h3 className="listing-card__title">{listing.title}</h3>
