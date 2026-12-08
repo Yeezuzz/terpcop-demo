@@ -1,7 +1,7 @@
 import { getAccessToken, getCurrentUserId, getProfile } from '../session';
 import {
   ApiError, CATEGORIES, CONDITIONS,
-  type ApiErrorCode, type Auction, type AuctionState, type Listing, type ListingDetails,
+  type ApiErrorCode, type Auction, type AuctionState, type Condition, type Listing, type ListingDetails,
   type ListingSummary, type ListListingsParams, type Pickup, type PickupDetails,
   type DraftFacts, type ListingDraft, type LivePriceInput, type LivePriceQuote, type PublishListingInput,
 } from '../types';
@@ -172,6 +172,11 @@ export async function getListing(id: string): Promise<ListingDetails> {
   return { ...data, drop: null, seller: getProfile(listing.sellerId), pickupId: null };
 }
 
+// Exact catalog spellings; the hosted Listings table checks condition case-sensitively.
+const CATALOG_CONDITIONS: Record<Condition, string> = {
+  new: 'New', 'like new': 'Like New', good: 'Good', fair: 'Fair',
+};
+
 export async function publishListing(input: PublishListingInput, draftId: string): Promise<Listing> {
   const capitalized = (value: string) => value[0].toUpperCase() + value.slice(1);
   const auctionDeadline = input.mode === 'auction'
@@ -181,7 +186,7 @@ export async function publishListing(input: PublishListingInput, draftId: string
   form.append('draft_id', draftId);
   form.append('listing', JSON.stringify({
     title: input.title, description: input.description,
-    category: capitalized(input.category), condition: capitalized(input.condition),
+    category: capitalized(input.category), condition: CATALOG_CONDITIONS[input.condition],
     asking_price: (input.price ?? 0).toFixed(2),
     classification: input.mode === 'free' ? 'giveaway' : 'paid',
     sale_mode: input.mode === 'free' ? 'claim' : input.mode,
