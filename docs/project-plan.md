@@ -57,7 +57,7 @@ The [shared Product plan](https://docs.google.com/document/d/1jP1QpyiuxZ0HEEy0qM
 
 PR #4 reports a fresh local three-session rehearsal at `377f3b4`. A seller published a $10 electronics auction from the saved draft, both buyers found it, one equal bid succeeded, and the other buyer saw the new $11 minimum. After expiry the seller and winner saw one shared pickup. The losing buyer was denied access. The PR reports 22 backend checks plus frontend lint and build. The team reports two timed cue-throughs. A spoken run on the designated presentation laptop is pending. Browser checkout is outside that rehearsal. The backend supports simulated checkout, fixed buys and free claims.
 
-Use the [presenter checklist](https://github.com/Yeezuzz/terpcop-demo/blob/377f3b41aaaf7d210c07aca2aff7ddd37fcfb5ae/docs/presenter-demo.md) for the reviewed disposable setup. For work in this checkout, follow `AGENTS.md` for hosted database changes and keep credentials server-side. No hosted database check or independent browser rehearsal was performed during this context refresh.
+December 7: the local Docker Supabase setup and presenter checklist were removed. Everyone now runs against the shared TerpCop DB through the [hosted demo guide](hosted-demo.md); mock mode is the only offline fallback. For work in this checkout, follow `AGENTS.md` for hosted database changes and keep credentials server-side. No hosted database check or independent browser rehearsal was performed during this context refresh.
 
 ## Coordination
 

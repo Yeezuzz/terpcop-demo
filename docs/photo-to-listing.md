@@ -11,7 +11,7 @@ Set these values in the ignored `backend/.env`. Keep the API key server-side.
 
 For the no-cost demo, set `GEMINI_MODEL=gemini-3.5-flash-lite`. Use live photo drafting and enter the asking price yourself. Google rejected the grounded price lookup on the TerpCop Free tier.
 
-Run FastAPI and Vite as described in the [hosted demo guide](hosted-demo.md), or use the [disposable local setup](presenter-demo.md). Use `VITE_DEMO_MODE=live` to exercise the actual routes and sign in with a linked marketplace profile. The existing `/api` proxy forwards requests to FastAPI. No schema change is required.
+Run FastAPI and Vite against TerpCop DB as described in the [hosted demo guide](hosted-demo.md). Use `VITE_DEMO_MODE=live` to exercise the actual routes and sign in with a linked marketplace profile. The existing `/api` proxy forwards requests to FastAPI. No schema change is required.
 
 ## Water bottle demo
 
