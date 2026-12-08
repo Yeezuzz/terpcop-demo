@@ -13,7 +13,9 @@ CREATE TABLE public."Listings" (
     title text NOT NULL,
     description text,
     category text NOT NULL,
-    condition text NOT NULL,
+    condition text NOT NULL CONSTRAINT conditions CHECK (condition = ANY (ARRAY[
+        'Like New', 'Very Good', 'Good', 'Acceptable', 'As Is'
+    ])),
     selling_type text NOT NULL,
     asking_price numeric NOT NULL CHECK (asking_price >= 0),
     status text NOT NULL DEFAULT 'Available',
