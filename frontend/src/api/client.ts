@@ -57,13 +57,9 @@ export function getSavedDraft(): ListingDraft {
 
 export async function draftFromPhoto(file: File, preview: string, facts: DraftFacts, signal: AbortSignal): Promise<ListingDraft> {
   if (isLiveDemo) {
-    // Preserve fine text on labels when the original is uploadable. Use the
-    // prepared JPEG for other formats the browser knows how to decode.
-    const supported = ['image/jpeg', 'image/png', 'image/webp'].includes(file.type);
-    const photo = supported && file.size <= 4 * 1024 * 1024
-      ? file
-      : await (await fetch(preview, { signal })).blob();
-    return live.draftFromPhoto(photo, facts, signal);
+    // Use the decoded JPEG even for camera originals with unsupported formats
+    // or dimensions above Gemini's upload limit.
+    return live.draftFromPhoto(await (await fetch(preview, { signal })).blob(), facts, signal);
   }
   try {
     return await mock.draftFromPhoto(file.name);

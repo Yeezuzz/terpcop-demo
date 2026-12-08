@@ -4,6 +4,10 @@ Updated December 7, 2026. Start here for planning and coding in `terpcop-demo`.
 This is a condensed handoff, not a transcript or proof of hosted deployment.
 Keep current decisions here so future work needs only the relevant source files.
 
+## iPhone and homepage rehearsal
+
+The [iPhone cue sheet](iphone-demo.md) covers the private Wi-Fi proxy, rear-camera picker, prepared JPEG, manual draft fallback, and buyer photo readback. The compact homepage banner uses real catalog photos and respects reduced motion. Record the physical Safari rehearsal separately from laptop checks.
+
 ## Hosted demo inventory and search
 
 The [hackathon inventory](../backend/scripts/demo_inventory/README.md) adds 50 marked samples across 17 seller categories. The importer checkpoints stable draft IDs and their hosted catalog IDs. The search box suggests categories and current products, and submits to the shareable browse URL. Live and mock search require each typed word to match somewhere in the title, description, or category.

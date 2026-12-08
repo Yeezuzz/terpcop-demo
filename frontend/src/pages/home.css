@@ -1,5 +1,5 @@
 /* The catalog restores its own scroll position when async results change. */
-html:has(.market-header--home) { overflow-anchor: none; }
+html:has(.home) { overflow-anchor: none; }
 
 .home {
   width: min(calc(100% - 2 * var(--page-gutter)), var(--content-max));

@@ -23,6 +23,10 @@ The picker compresses up to ten JPEGs. FastAPI validates and re-encodes them bef
 
 See the [inventory runbook](../backend/scripts/demo_inventory/README.md) for sample listings, Storage preflight, and safe replay.
 
+## iPhone rehearsal
+
+Follow the [private-network setup and five-minute cue sheet](iphone-demo.md). The laptop remains the FastAPI host and Safari reaches only the Vite proxy on the trusted network.
+
 ## Configure the laptop
 
 Use the same Dashboard project URL and publishable key in both files. The Auth URL is the standard HTTPS project URL ending in `.supabase.co`. Use the session pooler URI for the restricted database login from Jason, with TLS enabled. The database URL stays in the backend.

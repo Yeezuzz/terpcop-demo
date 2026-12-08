@@ -4,6 +4,7 @@ import { listListings } from '../api/client';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import ListingCard from '../components/ListingCard';
+import MarketplaceBanner from '../components/MarketplaceBanner';
 import { useResource } from '../components/storefront/useResource';
 import { CATEGORY_GROUP_LIST, categoryLabel, categorySearch, groupForSlug } from '../categories';
 import { browseListings } from '../browse';
@@ -79,46 +80,49 @@ export default function HomePage() {
   }, [nextChange]);
 
   return (
-    <div className="home" ref={feed}>
-      <div className="feed-head">
-        <div className="feed-heading">
-          <h1 tabIndex={-1}>{query ? 'Search results' : selected ? categoryLabel(selected) : 'Campus marketplace'}</h1>
-          {listings.status === 'ready' && <span role="status">{items.length} {items.length === 1 ? 'listing' : 'listings'}</span>}
+    <>
+      {!query && !selected && <MarketplaceBanner listings={listings.status === 'ready' ? listings.data : []} />}
+      <div className="home" ref={feed}>
+        <div className="feed-head">
+          <div className="feed-heading">
+            <h1 tabIndex={-1}>{query ? 'Search results' : selected ? categoryLabel(selected) : 'Campus marketplace'}</h1>
+            {listings.status === 'ready' && <span role="status">{items.length} {items.length === 1 ? 'listing' : 'listings'}</span>}
+          </div>
+          <label className="feed-sort">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none">
+              <path d="M7 20V4L3 8m8 8h10m-10-5h7m-7-5h4" />
+            </svg>
+            <select value={sort} aria-label="Sort listings" onChange={(event) => {
+              const next = new URLSearchParams(params);
+              if (event.target.value) next.set('sort', event.target.value);
+              else next.delete('sort');
+              setParams(next, { state: { showFeed: true } });
+            }}>
+              <option value="">Newest first</option>
+              <option value="low">Lowest price</option>
+              <option value="high">Highest price</option>
+            </select>
+          </label>
+          {(selected || query) && <div className="feed-filters">
+            {query && <span>Matching “{query}”</span>}<Link to="/" state={{ showFeed: true }}>Clear filters</Link>
+          </div>}
         </div>
-        <label className="feed-sort">
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none">
-            <path d="M7 20V4L3 8m8 8h10m-10-5h7m-7-5h4" />
-          </svg>
-          <select value={sort} aria-label="Sort listings" onChange={(event) => {
-            const next = new URLSearchParams(params);
-            if (event.target.value) next.set('sort', event.target.value);
-            else next.delete('sort');
-            setParams(next, { state: { showFeed: true } });
-          }}>
-            <option value="">Newest first</option>
-            <option value="low">Lowest price</option>
-            <option value="high">Highest price</option>
-          </select>
-        </label>
-        {(selected || query) && <div className="feed-filters">
-          {query && <span>Matching “{query}”</span>}<Link to="/" state={{ showFeed: true }}>Clear filters</Link>
-        </div>}
-      </div>
-      <Categories />
-      {listings.status === 'loading' ? <p role="status">Loading listings…</p>
-        : listings.status === 'error' ? (
-          <div role="alert"><EmptyState title="Could not load listings"
-            action={<Button variant="secondary" onClick={listings.retry}>Try again</Button>} /></div>
-        ) : items.length ? <Grid items={items} /> : (
-          <EmptyState title={query || selected ? 'No matching listings' : 'Nothing listed yet'}
-            body={query || selected ? 'Try a different search or clear the filters.' : 'Be the first to list something on campus.'} />
+        <Categories />
+        {listings.status === 'loading' ? <p role="status">Loading listings…</p>
+          : listings.status === 'error' ? (
+            <div role="alert"><EmptyState title="Could not load listings"
+              action={<Button variant="secondary" onClick={listings.retry}>Try again</Button>} /></div>
+          ) : items.length ? <Grid items={items} /> : (
+            <EmptyState title={query || selected ? 'No matching listings' : 'Nothing listed yet'}
+              body={query || selected ? 'Try a different search or clear the filters.' : 'Be the first to list something on campus.'} />
+          )}
+        {ending.length > 0 && (
+          <section className="ending">
+            <h2>Ending soon</h2>
+            <Grid items={ending} />
+          </section>
         )}
-      {ending.length > 0 && (
-        <section className="ending">
-          <h2>Ending soon</h2>
-          <Grid items={ending} />
-        </section>
-      )}
-    </div>
+      </div>
+    </>
   );
 }

@@ -14,6 +14,7 @@ import { buttonClassName } from '../components/buttonStyles';
 import ItemFactsFields from '../components/sell/ItemFactsFields';
 import PageHeader from '../components/PageHeader';
 import { isLiveDemo } from '../api/mode';
+import { createPublishDraftId } from '../api/publishDraftId';
 import DetailsFields from '../components/sell/DetailsFields';
 import ListingCardBody from '../components/ListingCardBody';
 import SellerShelf from '../components/sell/SellerShelf';
@@ -71,7 +72,7 @@ export default function SellPage() {
   const [phase, setPhase] = useState<Phase>('photo');
   const [activeStep, setActiveStep] = useState(1);
   const gallery = useListingPhotos();
-  const [draftId] = useState(() => crypto.randomUUID());
+  const [draftId] = useState(createPublishDraftId);
   const { preparing } = gallery;
   const cover = gallery.ready[0];
   const [confirmRedraft, setConfirmRedraft] = useState<'generate' | 'saved' | null>(null);
