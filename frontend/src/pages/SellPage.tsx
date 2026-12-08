@@ -64,7 +64,7 @@ function priceInput(values: SellFormValues, identity: string): LivePriceInput | 
 }
 
 function draftItemKey(values: SellFormValues, identity: string, coverId?: string) {
-  return JSON.stringify([coverId, identity, values.title, values.category, values.brand, values.size]);
+  return JSON.stringify([coverId, identity, values.title, values.category, values.brand]);
 }
 
 function quoteKey(input: LivePriceInput, values: SellFormValues, coverId?: string) {
@@ -86,7 +86,7 @@ export default function SellPage() {
   const [publishedListing, setPublishedListing] = useState<Listing | null>(null);
   const [draftSource, setDraftSource] = useState<'live' | 'saved' | null>(null);
   const [suggestedDropId, setSuggestedDropId] = useState<string | null>(null);
-  const [draftSizeMissing, setDraftSizeMissing] = useState(false);
+  const [draftSize, setDraftSize] = useState<string | null>(null);
   const [draftVersion, setDraftVersion] = useState(0);
   const [assessmentChange, setAssessmentChange] = useState('');
   const [identity, setIdentity] = useState('');
@@ -139,16 +139,17 @@ export default function SellPage() {
 
   // ---- price suggestion ----
   const needsPrice = phase === 'editing' && !isLiveDemo;
+  const comparableSize = draftSource ? draftSize : values.size;
   const suggestionParams = useMemo<PriceSuggestionParams | null>(
     () =>
       needsPrice && values.category
         ? {
             category: values.category,
             dropId: values.dropId || null,
-            size: values.size || null,
+            size: comparableSize || null,
           }
         : null,
-    [needsPrice, values.category, values.dropId, values.size],
+    [needsPrice, values.category, values.dropId, comparableSize],
   );
   const suggestionKey = suggestionParams ? JSON.stringify(suggestionParams) : null;
   const suggestionLoading = suggestionKey !== null && suggestion?.key !== suggestionKey;
@@ -217,6 +218,10 @@ export default function SellPage() {
   }
 
   function updateValues(patch: Partial<SellFormValues>) {
+    if (patch.size !== undefined && patch.size !== values.size && liveAmount !== null) {
+      // Keep the displayed baseline if an offer lookup for the original size is still pending.
+      priceRequest.current?.abort();
+    }
     if (patch.condition !== undefined) sellerAssessment.current.condition = patch.condition;
     if (patch.damage !== undefined) sellerAssessment.current.damage = patch.damage;
     if (patch.condition !== undefined || patch.damage !== undefined) setAssessmentChange('');
@@ -334,7 +339,7 @@ export default function SellPage() {
       if (next.damage !== sellerValues.damage) changes.push('Known damage now includes wear visible in the cover photo.');
       setAssessmentChange(changes.join(' '));
       setSuggestedDropId(draft.suggestedDropId);
-      setDraftSizeMissing(draft.size === null);
+      setDraftSize(next.size || null);
       setErrors({});
       setFormError(null);
       setPhase('editing');
@@ -534,7 +539,7 @@ export default function SellPage() {
                   drops={drops}
                   suggestedDropId={suggestedDropId}
                   draftSource={draftSource}
-                  draftSizeMissing={draftSizeMissing}
+                  draftSizeMissing={draftSource !== null && draftSize === null}
                   showItemFacts={activeStep !== 1}
                   assessmentChange={assessmentChange}
                   onChange={updateValues}
