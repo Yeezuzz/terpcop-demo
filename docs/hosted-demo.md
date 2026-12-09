@@ -50,4 +50,10 @@ Run these in two separate terminals, using the versions in the lockfiles:
 
 Open [the frontend](http://127.0.0.1:5173). Check `/api/db/ping` and `/api/listings` through Vite. A green ping confirms connectivity only. In separate browser profiles, sign in as the seller and both buyers and verify that `/api/me` resolves the correct profile. With Jason’s approval to write demo records, publish a clearly named $10 rehearsal auction, browse it, place two $10 bids, finalize after expiry, and verify pickup as seller and winner. Check that the other buyer is denied. Record the commit and results. The saved draft works without Gemini. Publishing makes the selected product images public.
 
+## Rehearse auction expiry and webcam capture
+
+1. On the presenting laptop, sign in to Sell in Chrome and click **Take photo**. Allow camera access, frame the Owala bottle, then try **Capture**, **Retake**, and **Use photo**. Verify the JPEG appears in the gallery and either generate the draft or enter details manually. If the camera is unavailable, select **Add photos** and use `.tools/photo-to-listing-inputs/owala.png` in the demo checkout.
+2. Use a clearly labeled rehearsal listing. Set the starting bid to $10 and the auction length to one minute. Open browse and a keyword search while the auction is live, then place a $10 bid in the buyer session. The card should disappear from both open pages at expiry. Keep the direct detail URL from publication or Selling History.
+3. Open the detail and select **Finalize auction**. Confirm the status becomes Sold and verify that the seller and winning buyer see the same pickup. The winner can find it in Buying History.
+
 If hosted preflight fails or a quick retry does not recover a live step, use the agreed fallback. Set `VITE_DEMO_MODE=mock`, restart Vite, and say **“This is the mock fallback.”** TerpCop DB is the only Supabase setup; there is no local Supabase fallback.

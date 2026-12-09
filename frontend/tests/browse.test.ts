@@ -26,8 +26,22 @@ test('only available, open auctions in the next hour qualify, soonest first', ()
   const result = browseListings(rows, null, '', now);
   expect(result.ending).toEqual([early, boundary]);
   expect(result.nextChange).toBe(now + 120000);
-  expect(result.items).toHaveLength(5);
+  expect(result.items).toEqual([boundary, early, rows[5]]);
   expect(browseListings(rows, null, '', now + 63 * 60000).ending).toEqual([]);
+});
+
+test('a public auction disappears from the category feed at its deadline', () => {
+  const auction = lot(1);
+  const fixed = { listing: { ...auction.listing, mode: 'fixed' as const }, auction: null };
+  const free = { listing: { ...auction.listing, mode: 'free' as const, price: null }, auction: null };
+  const category = groupForSlug('electronics');
+  const before = browseListings([auction, fixed, free], category, '', now + 59_999);
+  expect(before.items).toEqual([auction, fixed, free]);
+  expect(before.nextChange).toBe(now + 60_000);
+  const after = browseListings([auction, fixed, free], category, '', before.nextChange);
+  expect(after.items).toEqual([fixed, free]);
+  expect(after.ending).toEqual([]);
+  expect(auction.listing.status).toBe('active');
 });
 
 test('price ordering, category changes and filters keep the source intact', () => {

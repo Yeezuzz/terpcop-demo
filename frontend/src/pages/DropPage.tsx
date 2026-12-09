@@ -12,6 +12,7 @@ import ListingResults from '../components/storefront/ListingResults';
 import { useResource, type ResourceState } from '../components/storefront/useResource';
 import '../components/storefront/storefront.css';
 import { formatDropDate } from '../format';
+import { useBrowseListings } from '../hooks/useBrowseListings';
 import { ApiError, SIZES, type Drop, type Size } from '../types';
 
 function sizeFromParam(value: string | null): Size | null {
@@ -25,9 +26,11 @@ export default function DropPage() {
   const size = sizeFromParam(searchParams.get('size'));
 
   const drop = useResource(`drop-${dropId}`, () => getDrop(dropId));
-  const listings = useResource(`listings-${dropId}-${q}-${size ?? ''}`, () =>
+  const loaded = useResource(`listings-${dropId}-${q}-${size ?? ''}`, () =>
     listListings({ dropId, q: q || undefined, size: size ?? undefined }),
   );
+  const { items } = useBrowseListings(loaded.status === 'ready' ? loaded.data : []);
+  const listings = loaded.status === 'ready' ? { ...loaded, data: items } : loaded;
 
   // Filters live in the query string so they survive a refresh. Replace the
   // history entry so typing does not fill the back stack.

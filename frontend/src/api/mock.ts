@@ -26,6 +26,7 @@ import {
   type Size,
   type UserId,
 } from '../types';
+import { isPublicListing } from '../browse';
 import { sizeRequired } from '../components/sell/sellForm';
 import { getProfile } from '../session';
 import { createSeed, type MockDatabase } from './seed';
@@ -189,11 +190,10 @@ export async function getDrop(dropId: string): Promise<Drop> {
 export async function listListings(params: ListListingsParams = {}): Promise<ListingSummary[]> {
   await delay();
   const db = load();
-  if (closeDueAuctions(db)) save(db);
   const q = params.q?.trim() ?? '';
+  const now = Date.now();
   const results = db.listings
     .filter((listing) => listing.status !== 'draft')
-    .filter((listing) => params.includeInactive || listing.status === 'active')
     .filter((listing) => !params.dropId || listing.dropId === params.dropId)
     .filter((listing) => !params.size || listing.size === params.size)
     .filter((listing) => {
@@ -202,8 +202,9 @@ export async function listListings(params: ListListingsParams = {}): Promise<Lis
       return matchesQuery(listing, drop, q);
     })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, params.limit ?? Number.POSITIVE_INFINITY)
-    .map((listing) => ({ listing, auction: findAuction(db, listing.id) }));
+    .map((listing) => ({ listing, auction: findAuction(db, listing.id) }))
+    .filter((row) => params.includeInactive || isPublicListing(row, now))
+    .slice(0, params.limit ?? Number.POSITIVE_INFINITY);
   return clone(results);
 }
 

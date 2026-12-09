@@ -4,6 +4,10 @@ Updated December 8, 2026. Start here for planning and coding in `terpcop-demo`.
 This is a condensed handoff, not a transcript or proof of hosted deployment.
 Keep current decisions here so future work needs only the relevant source files.
 
+## Public auction expiry and laptop camera
+
+The public catalog uses PostgreSQL time to hide expired auctions. Open browse, search, category, and featured views also drop them at the deadline. Direct listing links and Buying and Selling History still expose the record, and finalization confirms the winner and pickup. Sell offers video-only webcam capture beside **Add photos**. An accepted JPEG follows the normal gallery, draft, and publish flow. See the [hosted demo guide](hosted-demo.md#rehearse-auction-expiry-and-webcam-capture) for both demo checks and the offline photo.
+
 ## Marketplace frontend · December 7
 
 The photo-first frontend branch builds on the published-photo branch. Search, category and sort use URL parameters. Ending soon includes up to four open auctions in their last hour. Live cards show the starting amount from the catalog and signed-in details poll for the current bid. Visual review used original fixtures on disposable local Supabase only. The hosted prerequisites below still apply.
