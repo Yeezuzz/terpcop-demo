@@ -13,7 +13,7 @@ import StatusPill from '../components/StatusPill';
 import BidPanel from '../components/listing/BidPanel';
 import ClaimPanel from '../components/listing/ClaimPanel';
 import '../components/listing/listing.css';
-import { capitalize, formatDropDate, formatMoney, formatWindow } from '../format';
+import { capitalize, formatDropDate, formatWindow } from '../format';
 import { useCurrentUser } from '../session';
 import { signInHref } from '../signInRedirect';
 import { ApiError, type ListingDetails } from '../types';
@@ -30,6 +30,7 @@ const MODE_LABELS = {
 } as const;
 
 export default function ListingPage() {
+  const [expiredAuction, setExpiredAuction] = useState<string | null>(null);
   const { listingId = '' } = useParams();
   const user = useCurrentUser();
   const location = useLocation();
@@ -143,8 +144,13 @@ export default function ListingPage() {
         <div className="listing-page-action">
           {(listing.commerceListingId === null || user.id === 'signed-out') && (
             <div className="public-price">
-              {auction ? <>Starting bid <strong>{formatMoney(auction.startingPrice)}</strong>
-                <Countdown deadline={auction.deadline} className="bid-panel-countdown" /></>
+              {auction ? <>
+                <span>{auction.currentHighBid === null ? 'Starting bid' : 'Current bid'}</span>
+                <Price auction={auction} listing={auction.closed || expiredAuction === auction.listingId
+                  ? { ...listing, retailComparison: null } : listing} />
+                <Countdown deadline={auction.deadline} className="bid-panel-countdown"
+                  onEnd={() => setExpiredAuction(auction.listingId)} />
+              </>
                 : <Price listing={listing} />}
             </div>
           )}
@@ -168,6 +174,7 @@ export default function ListingPage() {
               sellerId={listing.sellerId}
               userId={user.id}
               initialAuction={auction}
+              retailOffer={listing.retailComparison}
             />
           ) : (
             <ClaimPanel key={listing.id} listing={listing} userId={user.id} pickupId={pickupId} />

@@ -85,7 +85,12 @@ def issue_comparison(item, seller, sources):
 def redeem_comparison(listing, seller, draft_id, cover_sha256):
     key = signing_key()
     token = listing.retail_comparison_token
-    if listing.sale_mode != "fixed" or not token or not key or not cover_sha256:
+    if (
+        listing.sale_mode not in {"fixed", "auction"}
+        or not token
+        or not key
+        or not cover_sha256
+    ):
         return None
     try:
         encoded, signature = token.encode().split(b".", 1)
@@ -121,7 +126,13 @@ async def has_retail_comparisons(session):
     return session.info["has_retail_comparisons"]
 
 
-async def save_comparison(session, catalog_id, offer):
+async def save_comparison(session, catalog_id, offer, sale_mode):
+    if sale_mode == "auction" and not await session.scalar(
+        text("""SELECT EXISTS (SELECT 1 FROM pg_policies
+            WHERE schemaname='commerce' AND tablename='retail_comparisons'
+              AND policyname='retail_comparison_publish_auction')""")
+    ):
+        return  # Publishing still works midway through a rolling migration.
     await session.execute(
         text("""INSERT INTO commerce.retail_comparisons
             (listing_id, amount_cents, source_label, source_url, checked_on, published_item)

@@ -29,6 +29,7 @@ interface CatalogRow {
   sale_mode: 'fixed' | 'auction' | 'claim' | null;
   status: string;
   auction_deadline: string | null;
+  auction_current_bid_cents?: number | null;
   created_at: string;
 }
 
@@ -152,7 +153,8 @@ function summary(row: CatalogRow): ListingSummary {
   };
   const auction: Auction | null = mode === 'auction' && row.auction_deadline ? {
     listingId: listing.id, startingPrice: listing.price ?? 0, deadline: row.auction_deadline,
-    currentHighBid: null, leaderId: null, closed: status === 'ended',
+    currentHighBid: row.auction_current_bid_cents == null ? null : row.auction_current_bid_cents / 100,
+    leaderId: null, closed: status === 'ended',
   } : null;
   const result = { listing, auction };
   cache.set(listing.id, result);

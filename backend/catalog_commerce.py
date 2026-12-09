@@ -39,7 +39,8 @@ async def listing_select(session):
             AND r.published_item = jsonb_build_array(l.title, l.category, l.description)"""
     return f"""
         SELECT l.*, {photo_columns}, {retail_column} AS retail_comparison, c.classification, c.sale_mode,
-               c.price_cents, a.deadline AS auction_deadline
+               c.price_cents, a.deadline AS auction_deadline,
+               a.current_bid_cents AS auction_current_bid_cents
         FROM public."Listings" AS l
         {photo_join}
         LEFT JOIN commerce.listings AS c ON c.id = l.commerce_listing_id

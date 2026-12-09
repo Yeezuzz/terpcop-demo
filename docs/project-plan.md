@@ -6,7 +6,7 @@ Keep current decisions here so future work needs only the relevant source files.
 
 ## Sourced retail comparisons
 
-Fixed-price cards, details, and the Sell preview can show the lowest verified new offer when it exceeds the asking price. The source and checked date appear on details. The editor keeps the price suggestion separate from the published comparison. The [photo-to-listing guide](photo-to-listing.md#what-the-estimate-means) documents the receipt binding and the migration required for publishing sourced comparisons.
+Fixed-price and auction cards, details, and the Sell preview can show the lowest verified new offer when it exceeds the asking price or displayed bid. The source and checked date appear on details. The editor keeps the price suggestion separate from the published comparison. The [photo-to-listing guide](photo-to-listing.md#what-the-estimate-means) documents the receipt binding and the migrations required for publishing sourced comparisons.
 
 ## Public auction expiry and laptop camera
 

@@ -17,6 +17,7 @@ from sqlalchemy.exc import DatabaseError
 import listing_photos
 import listing_prices
 import main
+from commerce import Commerce
 from database import get_engine
 
 
@@ -85,7 +86,7 @@ def headers(user):
 
 
 def test_verified_retail_offer_is_bound_to_publication(catalog, monkeypatch):
-    client, _, seller, other, _, _ = catalog
+    client, admin, seller, other, _, _ = catalog
     day = datetime.now(UTC).date().isoformat()
     urls = [
         "https://bottles.example/products/freesip-navy-24oz",
@@ -226,7 +227,14 @@ def test_verified_retail_offer_is_bound_to_publication(catalog, monkeypatch):
         ({"description": "Navy Owala FreeSip 32 oz"}, cover),
         ({"asking_price": "29.99"}, cover),
         ({"asking_price": "40.00"}, cover),
-        ({"sale_mode": "auction", "auction_duration_seconds": 60}, cover),
+        (
+            {
+                "sale_mode": "claim",
+                "classification": "giveaway",
+                "asking_price": "0.00",
+            },
+            cover,
+        ),
         ({}, jpeg("red")),
     ):
         variant_draft = str(uuid4())
@@ -242,6 +250,25 @@ def test_verified_retail_offer_is_bound_to_publication(catalog, monkeypatch):
     forged_draft = str(uuid4())
     payload = quote(forged_draft)["comparison"]["token"]
     assert publish(forged_draft, payload + "0")["retail_comparison"] is None
+
+    auction_draft = str(uuid4())
+    auction = publish(
+        auction_draft,
+        quote(auction_draft)["comparison"]["token"],
+        {"sale_mode": "auction", "auction_duration_seconds": 600},
+    )
+    assert auction["retail_comparison"] == expected
+    assert auction["auction_current_bid_cents"] is None
+    commerce = Commerce(admin, auth=lambda user: user)
+    commerce_id = UUID(auction["commerce_listing_id"])
+    for amount in (2000, 2999):
+        commerce.bid(commerce_id, amount, other)
+        detail = client.get(f"/listings/{auction['id']}").json()
+        assert detail["auction_current_bid_cents"] == amount
+        assert detail["retail_comparison"] == expected
+        results = client.get("/listings", params={"q": listing["title"]}).json()
+        assert next(row for row in results if row["id"] == auction["id"]) == detail
+
     edited = client.patch(
         path, headers=headers(seller), json={"title": "Owala FreeSip 32 oz"}
     )

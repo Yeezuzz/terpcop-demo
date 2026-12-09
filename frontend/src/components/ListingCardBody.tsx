@@ -20,7 +20,8 @@ export default function ListingCardBody({ listing, auction, startingBid = false,
     listing.status === 'claimed' || listing.status === 'reserved' || listing.status === 'ended'
       ? listing.status : null;
   const amount = auction?.currentHighBid ?? listing.price;
-  const offer = eligibleRetailOffer(listing.mode, listing.price, listing.retailComparison);
+  const offer = listing.mode === 'auction' && (inactive || auction?.closed)
+    ? null : eligibleRetailOffer(listing.mode, amount, listing.retailComparison);
   const price = <strong className={offer ? 'price price--asking' : 'price'}>
     {listing.mode === 'free' ? 'Free' : amount === null ? missingPrice : formatMoney(amount)}
   </strong>;

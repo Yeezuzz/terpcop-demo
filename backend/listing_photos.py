@@ -191,7 +191,7 @@ async def publish_gallery(session, caller, listing, draft, images, cover_sha256=
             row = await publish(session, listing, caller)
             offer = redeem_comparison(listing, row["seller_id"], draft, cover_sha256)
             if offer and await has_retail_comparisons(session):
-                await save_comparison(session, row["id"], offer)
+                await save_comparison(session, row["id"], offer, listing.sale_mode)
             attached = await session.scalar(
                 text("""UPDATE commerce.photo_batches
                 SET listing_id=:listing WHERE id=:batch AND listing_id IS NULL RETURNING id"""),
