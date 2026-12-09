@@ -1,7 +1,7 @@
 import { getAccessToken, getCurrentUserId, getProfile } from '../session';
 import {
   ApiError, CATEGORIES, CONDITIONS,
-  type ApiErrorCode, type Auction, type AuctionState, type Condition, type Listing, type ListingDetails,
+  type ApiErrorCode, type Auction, type AuctionState, type BuyerOrder, type Condition, type Listing, type ListingDetails,
   type ListingSummary, type ListListingsParams, type Pickup, type PickupDetails,
   type DraftFacts, type ListingDraft, type LivePriceInput, type LivePriceQuote, type PublishListingInput,
 } from '../types';
@@ -248,6 +248,58 @@ export async function getPickup(id: string): Promise<PickupDetails> {
   return { listing, pickup: pickupData(listing, row, buyerId, amount),
     seller: isSeller ? getProfile(listing.sellerId) : { id: listing.sellerId, name: 'the seller', roleLabel: '' },
     buyer: isSeller ? { id: buyerId, name: 'the buyer', roleLabel: '' } : getProfile(buyerId) };
+}
+
+interface PurchaseHistoryRow {
+  purchase_id: string;
+  listing_id: number | string | null;
+  pickup_id: number | string | null;
+  title: string;
+  photos: string[];
+  seller_name: string | null;
+  amount_cents: number;
+  source: BuyerOrder['source'];
+  payment_label: string;
+  pickup_location: string | null;
+  pickup_start: string | null;
+  pickup_end: string | null;
+  created_at: string;
+}
+
+// Seller history: GET /me for the signed-in profile, then its catalog listings.
+export async function listMyListings(): Promise<ListingSummary[]> {
+  const me = await request<{ id: number | string }>('/me');
+  const rows = await request<CatalogRow[]>(`/users/${encodeURIComponent(catalogId(me.id))}/listings`);
+  // Catalog rows carry only the starting price, so read each auction's current bid.
+  return Promise.all(rows.map(summary).map(async (item) => {
+    if (!item.auction || !item.listing.commerceListingId) return item;
+    try {
+      const { auction } = await getAuctionState(item.listing.id);
+      return { ...item, auction: { ...item.auction, currentHighBid: auction.currentHighBid, closed: auction.closed } };
+    } catch {
+      return item;
+    }
+  }));
+}
+
+// Buyer history: fixed buys, free claims and auctions won by the signed-in user.
+export async function listMyOrders(): Promise<BuyerOrder[]> {
+  const rows = await request<PurchaseHistoryRow[]>('/me/purchases');
+  return rows.map((row) => ({
+    id: row.purchase_id,
+    listingId: row.listing_id === null ? null : catalogId(row.listing_id),
+    pickupId: row.pickup_id === null ? null : catalogId(row.pickup_id),
+    title: row.title,
+    photos: row.photos ?? [],
+    source: row.source,
+    amount: row.amount_cents / 100,
+    sellerName: row.seller_name ?? 'the seller',
+    location: row.pickup_location ?? 'Location TBD',
+    windowStart: row.pickup_start ?? '',
+    windowEnd: row.pickup_end ?? '',
+    status: row.payment_label,
+    createdAt: row.created_at,
+  }));
 }
 
 export async function acquire(id: string, mode: 'buy' | 'claim'): Promise<Pickup> {

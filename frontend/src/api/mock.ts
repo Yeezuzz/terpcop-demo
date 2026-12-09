@@ -10,6 +10,7 @@ import {
   CATEGORIES,
   type Auction,
   type AuctionState,
+  type BuyerOrder,
   type Category,
   type Drop,
   type ListingDetails,
@@ -533,6 +534,47 @@ export async function listMyPickups(actingUserId: UserId): Promise<PickupDetails
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map((pickup) => pickupDetails(db, pickup));
   return clone(mine);
+}
+
+// ---- account history (read-only) ----
+
+export async function listMyListings(actingUserId: UserId): Promise<ListingSummary[]> {
+  await delay();
+  const db = load();
+  if (closeDueAuctions(db)) save(db);
+  const mine = db.listings
+    .filter((listing) => listing.sellerId === actingUserId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((listing) => ({ listing, auction: findAuction(db, listing.id) }));
+  return clone(mine);
+}
+
+export async function listMyOrders(actingUserId: UserId): Promise<BuyerOrder[]> {
+  await delay();
+  const db = load();
+  if (closeDueAuctions(db)) save(db);
+  const orders = db.pickups
+    .filter((pickup) => pickup.buyerId === actingUserId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((pickup): BuyerOrder => {
+      const listing = findListing(db, pickup.listingId);
+      return {
+        id: pickup.id,
+        listingId: listing.id,
+        pickupId: pickup.id,
+        title: listing.title,
+        photos: listing.photos,
+        source: pickup.mode === 'free' ? 'claim' : pickup.mode,
+        amount: pickup.amount ?? 0,
+        sellerName: getProfile(pickup.sellerId).name,
+        location: pickup.location,
+        windowStart: pickup.windowStart,
+        windowEnd: pickup.windowEnd,
+        status: pickup.amount ? 'Pay at pickup' : 'No payment required',
+        createdAt: pickup.createdAt,
+      };
+    });
+  return clone(orders);
 }
 
 export async function getPickup(pickupId: string, actingUserId: UserId): Promise<PickupDetails> {

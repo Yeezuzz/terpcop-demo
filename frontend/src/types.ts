@@ -227,6 +227,26 @@ export interface PickupDetails {
   buyer: Profile;
 }
 
+// One row of the signed-in buyer's history (GET /api/me/purchases). Read-only.
+export interface BuyerOrder {
+  id: string;
+  // Catalog listing and pickup card IDs. null if the listing is unavailable.
+  listingId: string | null;
+  pickupId: string | null;
+  title: string;
+  photos: string[];
+  source: 'fixed' | 'claim' | 'auction';
+  // Dollars paid (or owed at pickup). 0 for free claims.
+  amount: number;
+  sellerName: string;
+  location: string;
+  windowStart: string;
+  windowEnd: string;
+  // Payment state as the backend words it, e.g. "Pay at pickup".
+  status: string;
+  createdAt: string;
+}
+
 export interface ListListingsParams {
   dropId?: string;
   q?: string;

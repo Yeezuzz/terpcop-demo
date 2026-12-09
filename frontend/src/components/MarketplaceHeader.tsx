@@ -6,6 +6,7 @@ import { SIGN_IN_PATH, signInHref } from '../signInRedirect';
 import UserSwitcher from './UserSwitcher';
 import MarketplaceShelf from './MarketplaceShelf';
 import './marketplace-header.css';
+import './history.css';
 
 function ProfileIcon() {
   return (
@@ -132,6 +133,11 @@ export default function MarketplaceHeader() {
             </button>
           </form>
           <nav aria-label="Main" className="market-actions">
+            <Link to="/history" className="btn btn--secondary market-history"
+              aria-current={location.pathname === '/history' ? 'page' : undefined}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2" /><path d="M8 4.6V8l2.4 1.6" /></svg>
+              <span className="market-history__label">History</span>
+            </Link>
             <Link to="/sell" className="btn btn--primary market-sell">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M8 2v12M2 8h12" /></svg>Sell
             </Link>

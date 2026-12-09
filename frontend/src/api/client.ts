@@ -10,6 +10,7 @@
 import { getCurrentUserId } from '../session';
 import type {
   AuctionState,
+  BuyerOrder,
   Drop,
   DraftFacts,
   Listing,
@@ -112,6 +113,16 @@ export function closeAuction(listingId: string): Promise<AuctionState> {
 export function listMyPickups(): Promise<PickupDetails[]> {
   if (isLiveDemo) return Promise.reject(new ApiError('UNAVAILABLE', 'Open the pickup card from the listing or auction result.'));
   return mock.listMyPickups(getCurrentUserId());
+}
+
+// Seller history. Live: GET /api/me, then GET /api/users/{id}/listings.
+export function listMyListings(): Promise<ListingSummary[]> {
+  return isLiveDemo ? live.listMyListings() : mock.listMyListings(getCurrentUserId());
+}
+
+// GET /api/me/purchases (buyer history, read-only)
+export function listMyOrders(): Promise<BuyerOrder[]> {
+  return isLiveDemo ? live.listMyOrders() : mock.listMyOrders(getCurrentUserId());
 }
 
 // GET /api/pickups/{pickupId}

@@ -1,5 +1,7 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from typing import ClassVar
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -62,6 +64,114 @@ def test_api_input_and_auth_header(monkeypatch):
     )
     assert response.status_code == 200
     assert response.json() == {"minimum_bid_cents": 1100}
+
+
+def test_my_purchases_route(monkeypatch):
+    purchase, listing = uuid4(), uuid4()
+    when = datetime(2026, 12, 8, 18, tzinfo=UTC)
+
+    class Service:
+        calls: ClassVar[list] = []
+
+        def purchases(self, token):
+            self.calls.append(token)
+            if token != "Bearer buyer":
+                raise HTTPException(401, {"message": "Bearer token required"})
+            return [
+                {
+                    "id": purchase,
+                    "listing_id": listing,
+                    "seller_id": uuid4(),
+                    "amount_cents": 1200,
+                    "source": "fixed",
+                    "payment_label": "Pay at pickup",
+                    "pickup_location": "McKeldin Library",
+                    "pickup_start": when,
+                    "pickup_end": when + timedelta(hours=1),
+                    "created_at": when,
+                }
+            ]
+
+    class Result:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def mappings(self):
+            return self
+
+        def all(self):
+            return self.rows
+
+        def __iter__(self):
+            return iter(self.rows)
+
+    class Session:
+        queries: ClassVar[list] = []
+
+        async def execute(self, query, params):
+            self.queries.append((str(query), params))
+            if "public_profiles" in str(query):
+                assert params == {"ids": [7]}
+                return Result([SimpleNamespace(id=7, username="sam")])
+            assert params == {"ids": [listing]}
+            return Result(
+                [
+                    {
+                        "id": 42,
+                        "seller_id": 7,
+                        "title": "Desk lamp",
+                        "status": "Sold",
+                        "commerce_listing_id": listing,
+                        "photo_batch": "batch",
+                        "photo_count": 1,
+                    }
+                ]
+            )
+
+    async def session():
+        yield Session()
+
+    async def select(_session):
+        return "SELECT"
+
+    monkeypatch.setenv("SUPABASE_URL", "http://localhost:54321")
+    monkeypatch.setattr(main, "service", lambda: Service())
+    monkeypatch.setattr(main, "listing_select", select)
+    main.app.dependency_overrides[main.get_session] = session
+    try:
+        client = TestClient(main.app)
+        assert client.get("/me/purchases").status_code == 401
+        response = client.get(
+            "/me/purchases", headers={"Authorization": "Bearer buyer"}
+        )
+    finally:
+        main.app.dependency_overrides.clear()
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "purchase_id": str(purchase),
+            "listing_id": 42,
+            "pickup_id": 42,
+            "title": "Desk lamp",
+            "photos": [
+                "http://localhost:54321/storage/v1/object/public/listing-photos/batch/0.jpg"
+            ],
+            "listing_status": "Sold",
+            "seller_name": "sam",
+            "amount_cents": 1200,
+            "source": "fixed",
+            "payment_label": "Pay at pickup",
+            "pickup_location": "McKeldin Library",
+            "pickup_start": "2026-12-08T18:00:00+00:00",
+            "pickup_end": "2026-12-08T19:00:00+00:00",
+            "created_at": "2026-12-08T18:00:00+00:00",
+        }
+    ]
+    assert Service.calls == [None, "Bearer buyer"]
+    assert all(
+        not query.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE"))
+        for query, _ in Session.queries
+    )
 
 
 def test_gallery_publish_before_photo_migration(monkeypatch):

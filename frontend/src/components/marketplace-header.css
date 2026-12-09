@@ -14,7 +14,7 @@
   --large-search-y: calc(var(--hero-center) + var(--large-type) * .48 + 22px);
   --small-search-y: var(--row-center);
   --search-start: 146px;
-  --compact-width: min(440px, 100% - 325px);
+  --compact-width: min(440px, 100% - 380px);
   --wide-width: min(440px, 42%);
   position: sticky;
   z-index: 20;
