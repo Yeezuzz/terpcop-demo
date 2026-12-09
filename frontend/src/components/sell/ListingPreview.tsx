@@ -23,6 +23,9 @@ export default function ListingPreview({ values, priceText, gallery, sellerName,
   const amount = parsePrice(priceText);
   const auction = values.mode === 'auction';
   const offer = eligibleRetailOffer(values.mode, amount, retailOffer);
+  const asking = <strong className={offer ? 'price--asking' : undefined}>
+    {amount === null ? 'Price pending' : formatMoney(amount)}
+  </strong>;
   const duration = auction && auctionDurationLabel(values);
   const category = drop ? `${drop.name} · ${formatDropDate(drop.date)}` : values.category;
   const pickupLocation = isLiveDemo ? null : values.pickupLocation.trim();
@@ -38,12 +41,9 @@ export default function ListingPreview({ values, priceText, gallery, sellerName,
         <div className="sell-preview__details">
           <header>
             <h3>{title}</h3>
-            <p className="sell-preview__price price-with-retail">
+            <p className="sell-preview__price">
               {auction && <span>Starting bid </span>}
-              <strong className={!auction && amount !== null ? 'price--asking' : undefined}>
-                {amount === null ? 'Price pending' : formatMoney(amount)}
-              </strong>
-              {offer && <RetailComparison offer={offer} showSource />}
+              {offer ? <RetailComparison offer={offer} showSource>{asking}</RetailComparison> : asking}
             </p>
             {duration && <p className="sell-preview__duration">Auction length · {duration}</p>}
           </header>

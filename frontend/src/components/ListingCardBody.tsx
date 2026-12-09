@@ -21,6 +21,9 @@ export default function ListingCardBody({ listing, auction, startingBid = false,
       ? listing.status : null;
   const amount = auction?.currentHighBid ?? listing.price;
   const offer = eligibleRetailOffer(listing.mode, listing.price, listing.retailComparison);
+  const price = <strong className={offer ? 'price price--asking' : 'price'}>
+    {listing.mode === 'free' ? 'Free' : amount === null ? missingPrice : formatMoney(amount)}
+  </strong>;
   return (
     <>
       <ListingPhoto listing={listing} decorative placeholder="icon">
@@ -33,10 +36,7 @@ export default function ListingCardBody({ listing, auction, startingBid = false,
         {inactive && <StatusPill status={inactive} className="listing-card__badge" />}
       </ListingPhoto>
       <div className="listing-card__meta">
-        <strong className={`price${listing.mode === 'fixed' && amount !== null ? ' price--asking' : ''}`}>
-          {listing.mode === 'free' ? 'Free' : amount === null ? missingPrice : formatMoney(amount)}
-        </strong>
-        {offer && <RetailComparison offer={offer} />}
+        {offer ? <RetailComparison offer={offer}>{price}</RetailComparison> : price}
         {(listing.mode === 'auction' || startingBid) && <span>{auction?.currentHighBid == null ? 'Starting bid' : 'Current bid'}</span>}
         {listing.size && <SizeBadge size={listing.size} />}
       </div>

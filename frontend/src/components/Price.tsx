@@ -11,10 +11,10 @@ interface PriceProps {
 
 // Renders "Free", "$25", or "Current bid $X". Text comes from priceText().
 export default function Price({ listing, auction, className }: PriceProps) {
-  const classes = ['price', listing.mode === 'free' && 'price--free', listing.mode === 'fixed' && 'price--asking', className]
+  const offer = eligibleRetailOffer(listing.mode, listing.price, listing.retailComparison);
+  const classes = ['price', listing.mode === 'free' && 'price--free', offer && 'price--asking', className]
     .filter(Boolean)
     .join(' ');
   const price = <span className={classes}>{priceText(listing, auction)}</span>;
-  const offer = eligibleRetailOffer(listing.mode, listing.price, listing.retailComparison);
-  return offer ? <span className="price-with-retail">{price}<RetailComparison offer={offer} showSource /></span> : price;
+  return offer ? <RetailComparison offer={offer} showSource>{price}</RetailComparison> : price;
 }
