@@ -32,15 +32,16 @@ def env_int(name, default, minimum):
 
 
 def pool_options():
-    """Keep each engine small. Supabase's pooler does the real pooling.
+    """Keep each engine bounded. Supabase's transaction pooler does the real
+    pooling: its pool size, not ours, sets how many Postgres connections exist.
 
-    The backend has two engines (catalog and commerce), so the most server
+    The backend has two engines (catalog and commerce), so the most pooler
     connections one FastAPI process can hold is 2 * (size + overflow).
     """
     return {
-        "pool_size": env_int("DB_POOL_SIZE", 2, 1),
-        "max_overflow": env_int("DB_MAX_OVERFLOW", 2, 0),
-        "pool_timeout": env_int("DB_POOL_TIMEOUT", 10, 1),
+        "pool_size": env_int("DB_POOL_SIZE", 5, 1),
+        "max_overflow": env_int("DB_MAX_OVERFLOW", 5, 0),
+        "pool_timeout": env_int("DB_POOL_TIMEOUT", 30, 1),
         # Drop idle connections before Supavisor or Postgres closes them.
         "pool_recycle": 300,
         "pool_pre_ping": True,

@@ -21,7 +21,7 @@ The picker compresses up to ten JPEGs. FastAPI validates and re-encodes them bef
 
 ## Configure the laptop
 
-Use the same Dashboard project URL and publishable key in both files. The Auth URL is the standard HTTPS project URL ending in `.supabase.co`. Use the transaction pooler URI (port 6543) for the restricted database login from Jason, with TLS enabled. The database URL stays in the backend. FastAPI turns off server-side prepared statements so it works through the transaction pooler, and keeps each of its two connection pools small: by default at most 4 connections each (`DB_POOL_SIZE=2` plus `DB_MAX_OVERFLOW=2`), so 8 per FastAPI process. Raise them only if requests wait on the pool.
+Use the same Dashboard project URL and publishable key in both files. The Auth URL is the standard HTTPS project URL ending in `.supabase.co`. Use the transaction pooler URI (port 6543) for the restricted database login from Jason, with TLS enabled. The database URL stays in the backend. FastAPI turns off server-side prepared statements so it works through the transaction pooler, and caps each of its two connection pools: by default at most 10 pooler connections each (`DB_POOL_SIZE=5` plus `DB_MAX_OVERFLOW=5`), so 20 per FastAPI process. These are connections to Supabase's pooler, not to Postgres; the pooler's own pool size in the Supabase dashboard sets how many Postgres connections (and how much database memory) are used. A request waits up to `DB_POOL_TIMEOUT` seconds (default 30) for a free connection.
 
 `backend/.env` (start from `backend/.env.example`):
 

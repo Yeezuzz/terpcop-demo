@@ -25,9 +25,9 @@ def test_catalog_engine_is_small_and_pooler_safe(pooler_env):
     engine = database.get_engine()
     try:
         pool = engine.sync_engine.pool
-        assert pool.size() == 2
-        assert pool._max_overflow == 2
-        assert pool._timeout == 10
+        assert pool.size() == 5
+        assert pool._max_overflow == 5
+        assert pool._timeout == 30
         assert pool._recycle == 300
         assert pool._pre_ping
         _, params = engine.sync_engine.dialect.create_connect_args(
@@ -75,8 +75,8 @@ def test_catalog_engine_turns_off_asyncpg_statement_cache(pooler_env):
 def test_commerce_engine_is_small_and_pooler_safe(pooler_env):
     engine = commerce.engine()
     try:
-        assert engine.pool.size() == 2
-        assert engine.pool._max_overflow == 2
+        assert engine.pool.size() == 5
+        assert engine.pool._max_overflow == 5
         assert engine.pool._recycle == 300
         assert engine.url.query["sslmode"] == "require"
     finally:
@@ -96,11 +96,11 @@ def test_commerce_engine_turns_off_psycopg_prepares(pooler_env):
 
 
 def test_pool_size_can_be_tuned(pooler_env):
-    pooler_env.setenv("DB_POOL_SIZE", "4")
+    pooler_env.setenv("DB_POOL_SIZE", "3")
     pooler_env.setenv("DB_MAX_OVERFLOW", "0")
     engine = commerce.engine()
     try:
-        assert engine.pool.size() == 4
+        assert engine.pool.size() == 3
         assert engine.pool._max_overflow == 0
     finally:
         engine.dispose()
