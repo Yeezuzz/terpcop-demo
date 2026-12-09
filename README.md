@@ -187,7 +187,7 @@ Built by **Aathy**, **Wes**, **Nihal** and **Jason**.
 
 | | Focus |
 |---|---|
-| Aathy | Frontend redesign, buyer experience, History |
+| Aathy | Frontend redesign, buyer experience, History, backend, database authentication |
 | Wes | Frontend redesign, seller experience |
 | Nihal | AI listing generation, photo uploads, integration |
 | Jason | Supabase: schema, authentication, accounts |
