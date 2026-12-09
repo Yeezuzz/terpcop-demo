@@ -19,7 +19,7 @@ type LoadState =
   | { status: 'error'; message: string }
   | { status: 'ready'; details: PickupDetails };
 
-function Person({ profile, role, isYou }: { profile: Profile; role: string; isYou: boolean }) {
+function Person({ profile, role }: { profile: Profile; role: string }) {
   return (
     <li className="pickup-person">
       <span className="pickup-person__avatar" aria-hidden="true">
@@ -29,7 +29,6 @@ function Person({ profile, role, isYou }: { profile: Profile; role: string; isYo
         <span className="pickup-person__role">{role}</span>
         <span className="pickup-person__name">
           {profile.name}
-          {isYou && <span className="pickup-person__you"> (you)</span>}
         </span>
       </span>
     </li>
@@ -153,7 +152,7 @@ export default function PickupDetailPage() {
             Pickup confirmed
           </span>
         }
-        description={<span className="pickup-meeting">{pickupMeetingLine(details, role)}</span>}
+        description={<span className="pickup-meeting">{pickupMeetingLine(details)}</span>}
       />
 
       <article className="pickup-detail" aria-labelledby="pickup-item-title">
@@ -192,14 +191,14 @@ export default function PickupDetailPage() {
               Who is meeting
             </h3>
             <ul className="pickup-people">
-              <Person profile={buyer} role="Picking up" isYou={role === 'buyer'} />
-              <Person profile={seller} role="Handing off" isYou={role === 'seller'} />
+              <Person profile={buyer} role="Picking up" />
+              <Person profile={seller} role="Handing off" />
             </ul>
           </section>
 
           <div className="pickup-actions">
-            <Link to={`/listings/${listing.id}`} className={buttonClassName('secondary')}>
-              View listing
+            <Link to={role === 'seller' ? '/history' : '/history?tab=buying'} className={buttonClassName('secondary')}>
+              Back to History
             </Link>
             {!isLiveDemo && <Link to="/pickups" className={buttonClassName('ghost')}>
               All my pickups

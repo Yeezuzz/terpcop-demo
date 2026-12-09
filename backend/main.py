@@ -672,7 +672,7 @@ def purchase(purchase_id: UUID, authorization: str | None = Header(default=None)
 
 @app.get("/listings/{listing_id}/pickup")
 def pickup(listing_id: UUID, authorization: str | None = Header(default=None)):
-    return service().pickup(listing_id, authorization)
+    return service().pickup(listing_id, authorization, include_profiles=True)
 
 
 @app.post("/purchases/{purchase_id}/checkout")

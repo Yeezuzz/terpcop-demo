@@ -70,7 +70,7 @@ export default function PickupsPage() {
   return (
     <div className="container pickup-page">
       <PageHeader
-        eyebrow={`Acting as ${user.name} · ${user.roleLabel}`}
+        eyebrow={user.name}
         title="My pickups"
         description="Meet at a public campus spot during the time window. Payment happens in person at pickup."
       />

@@ -278,7 +278,23 @@ class Commerce:
             )
             return p
 
-    def pickup(self, listing_id, token):
+    def pickup_profile(self, session, auth_user_id):
+        # Called only after pickup participant authorization, using IDs from the
+        # purchase. Scope the RLS claims to this transaction and return only the
+        # public account ID/name, never email or the internal Auth UUID.
+        session.execute(
+            text("SELECT set_config('request.jwt.claims', :claims, true)"),
+            {"claims": json.dumps({"sub": str(auth_user_id)})},
+        )
+        row = session.execute(
+            text('SELECT id, username FROM public."Users" WHERE auth_user_id=:id'),
+            {"id": auth_user_id},
+        ).mappings().first()
+        return {"id": str(row["id"]), "name": row["username"]} if row else {
+            "id": "unknown", "name": "Unknown user"
+        }
+
+    def pickup(self, listing_id, token, *, include_profiles=False):
         user = self.auth(token)
         with Session(self.engine) as s, s.begin():
             p = self.purchase(s, listing_id)
@@ -286,7 +302,7 @@ class Commerce:
                 fail(404, "Pickup not found")
             if user not in (p["buyer_id"], p["seller_id"]):
                 fail(403, "Only the buyer and seller can access pickup")
-            return {
+            result = {
                 key: p[key]
                 for key in (
                     "listing_id",
@@ -295,6 +311,10 @@ class Commerce:
                     "pickup_end",
                 )
             }
+            if include_profiles:
+                result["seller"] = self.pickup_profile(s, p["seller_id"])
+                result["buyer"] = self.pickup_profile(s, p["buyer_id"])
+            return result
 
     def purchases(self, token):
         """The verified caller's purchases as buyer, newest first. Read-only."""

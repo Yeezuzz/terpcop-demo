@@ -5,7 +5,7 @@ import type { UserId } from '../types';
 import './pickups/user-switcher.css';
 
 // Demo account switcher for the top bar. Shows the acting user at a glance and
-// opens a small menu to act as Sam, Alex, or Blake. Switching calls
+// opens a small menu of demo account names. Switching calls
 // setCurrentUser; App remounts the page so its data reloads.
 export default function UserSwitcher() {
   const user = useCurrentUser();
@@ -44,7 +44,7 @@ export default function UserSwitcher() {
     const profile = PROFILES.find((item) => item.id === id);
     if (id !== user.id) {
       setCurrentUser(id);
-      if (profile) setAnnouncement(`Now acting as ${profile.name}, ${profile.roleLabel}.`);
+      if (profile) setAnnouncement(`Now acting as ${profile.name}.`);
     }
     closeAndFocusTrigger();
   }
@@ -136,7 +136,6 @@ export default function UserSwitcher() {
                 </span>
                 <span className="user-switcher__item-text">
                   <span className="user-switcher__item-name">{profile.name}</span>
-                  <span className="user-switcher__item-role">{profile.roleLabel}</span>
                 </span>
                 <svg
                   className="user-switcher__check"

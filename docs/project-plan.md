@@ -1,12 +1,36 @@
 # TerpCop project brief and working plan
 
-Updated December 8, 2026. Start here for planning and coding in `terpcop-demo`.
+Updated December 9, 2026. Start here for planning and coding in `terpcop-demo`.
 This is a condensed handoff, not a transcript or proof of hosted deployment.
 Keep current decisions here so future work needs only the relevant source files.
 
+## Main status · December 9
+
+Pulled main through `843edae`. Nihal's PR #20 adds laptop webcam capture and public auction expiry filtering. Aathy's PR #19 adds signed-in Buying and Selling History, the buyer-history API, and SQL preflight/policy scripts; application of the history policy to hosted Supabase was not verified in this check. Expired auctions remain available through details and history and still require finalization for winner/pickup confirmation.
+
+Retail-price strikethrough beside the selling price is **not implemented on this main revision**. Retail estimates currently support the seller's price suggestion; buyer cards and details render the sale price or bid without a crossed-out retail baseline. Live browse cards still use the starting price; signed-in auction details fetch current bids.
+
+Local verification: frontend lint, production build using `bun --bun run build`, all 26 frontend tests, and 26 backend API/photo tests passed. The ordinary build command encountered a local Node/native-module signature error. Backend tests disabled dotenv and Storage cleanup and used mocked dependencies. No physical-camera, hosted database, or complete seller/two-buyer rehearsal was performed. Remaining demo sign-off includes camera capture, hosted multi-photo readback, auction expiry/finalization, participant pickup, and Buying/Selling History on the presenting laptop.
+
+## Seller pickup access fix · December 9
+
+The live adapter checks the participant-only pickup endpoint for sold items. Missing/denied pickups are handled separately from retryable service errors. The initial listing-page button fix was superseded by the pickup-only flow below; no schema change is needed.
+
+## Sold items use pickup cards · December 9
+
+Sold fixed-price items, claimed giveaways, and finalized auctions now open their pickup card directly from Selling and Buying History. Pickup cards link back to the appropriate History tab instead of the listing. Old sold-listing URLs redirect participants to the pickup card; everyone else sees a sold notice without the item details. Successful reservations/claims and auction finalization leave the listing page. Expired auctions awaiting finalization and auctions without a winner are not treated as sales.
+
+Lint, the Bun production build, and all 44 frontend tests passed. An isolated mock browser check covered reservation → pickup, buyer and seller History links, removal of View listing, old-URL redirection, and denial of both listing details and pickup access to the unrelated buyer. The pickup navigation change required no hosted data or schema changes.
+
+## Account names · December 9
+
+At Wes's request, hosted demo profiles 5–7 were renamed from `seller`, `buyer_a`, and `buyer_b` to **Seller**, **Buyer A**, and **Buyer B**; database readback confirmed all three. Mock accounts use those names too. Listing details, seller previews, History, and pickup cards use account names without parenthetical role/self annotations. The catalog now includes the seller's public username; the protected pickup response includes both participants' public profile IDs and names after authorization. Emails and Auth UUIDs are not included. No schema or permission change was needed. Existing sessions refresh their account name on app load and window focus.
+
+Hosted read-only checks returned Seller on catalog rows and the same Seller / Buyer A names for both sides of an existing pickup (authentication was injected for that database check). The running backend was restarted, and a signed-out browser displayed Seller on the Owala listing. Lint, production build, frontend regression tests, and 27 backend API/photo tests passed. Teammates should restart FastAPI after pulling to load the added name fields.
+
 ## Public auction expiry and laptop camera
 
-The public catalog uses PostgreSQL time to hide expired auctions. Open browse, search, category, and featured views also drop them at the deadline. Direct listing links and Buying and Selling History still expose the record, and finalization confirms the winner and pickup. Sell offers video-only webcam capture beside **Add photos**. An accepted JPEG follows the normal gallery, draft, and publish flow. See the [hosted demo guide](hosted-demo.md#rehearse-auction-expiry-and-webcam-capture) for both demo checks and the offline photo.
+The public catalog uses PostgreSQL time to hide expired auctions. Open browse, search, category, and featured views also drop them at the deadline. Direct listing links remain available for finalization; after a sale, participants use pickup cards as described above. Sell offers video-only webcam capture beside **Add photos**. An accepted JPEG follows the normal gallery, draft, and publish flow. See the [hosted demo guide](hosted-demo.md#rehearse-auction-expiry-and-webcam-capture) for both demo checks and the offline photo.
 
 ## Marketplace frontend · December 7
 
@@ -33,7 +57,7 @@ Use **TerpCop DB** for hosted Auth and Postgres, with FastAPI and Vite on the pr
 
 ## Seller frontend
 
-After upload, the seller preview shows the ordered gallery beside the buyer-facing details and stacks them on narrow cards. The viewed photo follows its editor ID through drafts and reordering. Publishing saves the full gallery in order. Gemini receives the first photo. The preview shares the buyer listing’s description and pickup display, including the public campus-member identity and private pickup message in live mode.
+After upload, the seller preview shows the ordered gallery beside the buyer-facing details and stacks them on narrow cards. The viewed photo follows its editor ID through drafts and reordering. Publishing saves the full gallery in order. Gemini receives the first photo. The preview shares the buyer listing’s description and pickup display, including the seller's account name and private pickup message in live mode.
 
 Generate listing opens Check the details with an editable condition, known damage, color and brand. Gemini adds clear cover-photo wear to the seller’s report. Fixed price and auction share a suggestion based on new retail, condition and disclosed damage. Gemini checks current retail automatically when it identifies the item. The price field explains the estimate. A verified retail baseline supersedes the photo estimate. Editing Size keeps the current suggestion for either sale mode. A typed amount survives late quotes and assessment edits. See the [pricing rules](photo-to-listing.md#what-the-estimate-means).
 

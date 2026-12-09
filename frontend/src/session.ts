@@ -6,9 +6,9 @@ import type { Profile, UserId } from './types';
 // Demo accounts. The acting user lives in sessionStorage, so each browser tab
 // can act as a different person while sharing the same mock data.
 export const PROFILES: Profile[] = [
-  { id: 'user-sam', name: 'Sam', roleLabel: 'Seller' },
-  { id: 'user-alex', name: 'Alex', roleLabel: 'Buyer A' },
-  { id: 'user-blake', name: 'Blake', roleLabel: 'Buyer B' },
+  { id: 'user-sam', name: 'Seller', roleLabel: '' },
+  { id: 'user-alex', name: 'Buyer A', roleLabel: '' },
+  { id: 'user-blake', name: 'Buyer B', roleLabel: '' },
 ];
 
 const STORAGE_KEY = 'terpcop-acting-user';
@@ -61,7 +61,7 @@ export async function signInDemo(email: string, password: string): Promise<void>
   const next: LiveSession = {
     accessToken: auth.access_token,
     expiresAt: Date.now() + auth.expires_in * 1000,
-    profile: { id: String(profile.id), name: profile.username, roleLabel: 'Live demo' },
+    profile: { id: String(profile.id), name: profile.username, roleLabel: '' },
   };
   window.sessionStorage.setItem(LIVE_KEY, JSON.stringify(next));
   window.dispatchEvent(new Event(CHANGE_EVENT));
@@ -70,6 +70,27 @@ export async function signInDemo(email: string, password: string): Promise<void>
 export function signOutDemo(): void {
   window.sessionStorage.removeItem(LIVE_KEY);
   window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+export async function refreshCurrentProfile(): Promise<void> {
+  const current = isLiveDemo ? getLiveSession() : null;
+  if (!current) return;
+  try {
+    const response = await fetch('/api/me', {
+      headers: { Authorization: `Bearer ${current.accessToken}` }, cache: 'no-store',
+    });
+    if (!response.ok) return;
+    const profile: { id: number | string; username: string } = await response.json();
+    // Ignore a response belonging to an account that has since signed out.
+    if (getLiveSession()?.accessToken !== current.accessToken || String(profile.id) !== current.profile.id) return;
+    if (profile.username === current.profile.name) return;
+    window.sessionStorage.setItem(LIVE_KEY, JSON.stringify({ ...current,
+      profile: { id: String(profile.id), name: profile.username, roleLabel: '' },
+    }));
+    window.dispatchEvent(new Event(CHANGE_EVENT));
+  } catch {
+    // Keep the existing session usable while the backend is unavailable.
+  }
 }
 
 export function getPublicProfile(id: UserId): Profile {
@@ -110,6 +131,8 @@ function subscribe(onChange: () => void): () => void {
 
 // Returns the acting demo user. Re-renders when setCurrentUser is called.
 export function useCurrentUser(): Profile {
-  const id = useSyncExternalStore(subscribe, getCurrentUserId, () => DEFAULT_USER_ID);
-  return getProfile(id);
+  const profile = useSyncExternalStore(subscribe,
+    () => JSON.stringify(getProfile(getCurrentUserId())),
+    () => JSON.stringify(getProfile(DEFAULT_USER_ID)));
+  return JSON.parse(profile) as Profile;
 }

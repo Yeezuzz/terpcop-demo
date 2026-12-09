@@ -46,7 +46,7 @@ import {
   type SellFormValues,
 } from '../components/sell/sellForm';
 import '../components/sell/sell.css';
-import { getPublicProfile, useCurrentUser } from '../session';
+import { useCurrentUser } from '../session';
 import {
   ApiError, type Drop, type Listing, type ListingDraft, type LivePriceInput, type LivePriceQuote, type PriceSuggestionParams,
 } from '../types';
@@ -572,7 +572,7 @@ export default function SellPage() {
           )}
         </fieldset>
         {cover && <ListingPreview values={values} priceText={priceText} gallery={gallery}
-          sellerName={getPublicProfile(user.id).name} drop={drops.find((drop) => drop.id === values.dropId)} />}
+          sellerName={user.name} drop={drops.find((drop) => drop.id === values.dropId)} />}
         {phase === 'editing' && (
           <SellStep step={5} total={TOTAL_STEPS} title="Review and publish" {...stepControls(5, 'Check the listing before publishing')}>
             <ReviewPanel values={values} priceText={priceText} drops={drops}

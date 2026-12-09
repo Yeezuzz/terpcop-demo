@@ -1,4 +1,5 @@
-import { getAccessToken, getCurrentUserId, getProfile } from '../session';
+import { getAccessToken, getCurrentUserId } from '../session';
+import { isSoldListing } from '../listingNavigation';
 import {
   ApiError, CATEGORIES, CONDITIONS,
   type ApiErrorCode, type Auction, type AuctionState, type BuyerOrder, type Condition, type Listing, type ListingDetails,
@@ -10,6 +11,7 @@ interface CatalogRow {
   photos?: string[];
   id: number | string;
   seller_id: number | string;
+  seller_name?: string;
   commerce_listing_id: string | null;
   title: string;
   description: string | null;
@@ -33,13 +35,18 @@ interface AuctionRow {
   purchase_id: string | null;
 }
 
-interface PickupRow {
+interface PickupWindowRow {
   pickup_location: string | null;
   pickup_start: string | null;
   pickup_end: string | null;
 }
 
-interface PurchaseRow extends PickupRow {
+interface PickupRow extends PickupWindowRow {
+  seller: { id: string; name: string };
+  buyer: { id: string; name: string };
+}
+
+interface PurchaseRow extends PickupWindowRow {
   buyer_id: string;
   amount_cents: number;
   created_at: string;
@@ -127,6 +134,7 @@ function summary(row: CatalogRow): ListingSummary {
   const listing: Listing = {
     id: catalogId(row.id), commerceListingId: row.commerce_listing_id,
     catalogStatus: row.status, sellerId: catalogId(row.seller_id),
+    sellerName: row.seller_name,
     title: row.title, description: row.description ?? '',
     category: CATEGORIES.find((category) => category.toLowerCase() === row.category?.toLowerCase()) ?? (row.category || 'Other'),
     condition: CONDITIONS.find((condition) => condition === row.condition.toLowerCase()) ?? 'good',
@@ -169,7 +177,21 @@ export async function listListings(params: ListListingsParams): Promise<ListingS
 export async function getListing(id: string): Promise<ListingDetails> {
   const data = await readCatalog(id);
   const { listing } = data;
-  return { ...data, drop: null, seller: getProfile(listing.sellerId), pickupId: null };
+  let pickupId: string | null = null;
+  if (listing.commerceListingId && getAccessToken() && isSoldListing(data)) {
+    try {
+      // History opens this detail page. Only the participant-only endpoint can
+      // confirm whether this caller can open the sold item's pickup card.
+      await request<PickupRow>(`/listings/${uuid(listing)}/pickup`);
+      pickupId = listing.id;
+    } catch (error) {
+      // Other shoppers get no pickup access; the page hides sold listings.
+      // Unexpected failures must remain retryable instead of hiding the link.
+      if (!(error instanceof ApiError) || !['FORBIDDEN', 'NOT_FOUND'].includes(error.code)) throw error;
+    }
+  }
+  return { ...data, drop: null,
+    seller: { id: listing.sellerId, name: listing.sellerName ?? 'Unknown user', roleLabel: '' }, pickupId };
 }
 
 // Exact catalog spellings; the hosted Listings table checks condition case-sensitively.
@@ -230,7 +252,7 @@ export function placeBid(id: string, amount: number): Promise<AuctionState> {
   return auctionRequest(id, '/bids', 'POST', { amount_cents: cents });
 }
 
-function pickupData(listing: Listing, row: PickupRow, buyerId: string, amount: number | null): Pickup {
+function pickupData(listing: Listing, row: PickupWindowRow, buyerId: string, amount: number | null): Pickup {
   return {
     id: listing.id, listingId: listing.id, sellerId: listing.sellerId, buyerId,
     location: row.pickup_location ?? 'Location TBD',
@@ -242,12 +264,9 @@ function pickupData(listing: Listing, row: PickupRow, buyerId: string, amount: n
 export async function getPickup(id: string): Promise<PickupDetails> {
   const { listing } = await readCatalog(id);
   const row = await request<PickupRow>(`/listings/${uuid(listing)}/pickup`);
-  const isSeller = getCurrentUserId() === listing.sellerId;
-  const buyerId = isSeller ? 'pickup-buyer' : getCurrentUserId();
   const amount = listing.mode === 'auction' ? (await getAuctionState(id)).auction.currentHighBid : listing.price;
-  return { listing, pickup: pickupData(listing, row, buyerId, amount),
-    seller: isSeller ? getProfile(listing.sellerId) : { id: listing.sellerId, name: 'the seller', roleLabel: '' },
-    buyer: isSeller ? { id: buyerId, name: 'the buyer', roleLabel: '' } : getProfile(buyerId) };
+  return { listing, pickup: pickupData(listing, row, row.buyer.id, amount),
+    seller: { ...row.seller, roleLabel: '' }, buyer: { ...row.buyer, roleLabel: '' } };
 }
 
 interface PurchaseHistoryRow {
@@ -272,6 +291,7 @@ export async function listMyListings(): Promise<ListingSummary[]> {
   const rows = await request<CatalogRow[]>(`/users/${encodeURIComponent(catalogId(me.id))}/listings`);
   // Catalog rows carry only the starting price, so read each auction's current bid.
   return Promise.all(rows.map(summary).map(async (item) => {
+    item = { ...item, pickupId: isSoldListing(item) && item.listing.commerceListingId ? item.listing.id : null };
     if (!item.auction || !item.listing.commerceListingId) return item;
     try {
       const { auction } = await getAuctionState(item.listing.id);
@@ -293,7 +313,7 @@ export async function listMyOrders(): Promise<BuyerOrder[]> {
     photos: row.photos ?? [],
     source: row.source,
     amount: row.amount_cents / 100,
-    sellerName: row.seller_name ?? 'the seller',
+    sellerName: row.seller_name ?? 'Unknown user',
     location: row.pickup_location ?? 'Location TBD',
     windowStart: row.pickup_start ?? '',
     windowEnd: row.pickup_end ?? '',

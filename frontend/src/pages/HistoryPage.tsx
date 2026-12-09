@@ -11,6 +11,7 @@ import '../components/history.css';
 import { formatMoney, formatWindow, priceText } from '../format';
 import { useCurrentUser } from '../session';
 import type { BuyerOrder, ListingSummary } from '../types';
+import { historyListingHref } from '../listingNavigation';
 
 type Tab = 'selling' | 'buying';
 type Load<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; items: T[] };
@@ -111,9 +112,9 @@ function Status<T>({ state, retry, what }: { state: Load<T>; retry: () => void; 
 
 function SellingRow({ item }: { item: ListingSummary }) {
   const state = listingState(item);
-  return (
-    <li>
-      <Link to={`/listings/${item.listing.id}`} className="pickup-row">
+  const href = historyListingHref(item);
+  const body = (
+    <>
         <ListingPhoto listing={item.listing} className="pickup-row__photo" decorative />
         <div className="pickup-row__body">
           <h3 className="pickup-row__title">{item.listing.title}</h3>
@@ -126,9 +127,12 @@ function SellingRow({ item }: { item: ListingSummary }) {
           </dl>
           <span className={`history-status history-status--${state.toLowerCase()}`}>{state}</span>
         </div>
-        <span className="pickup-row__chevron" aria-hidden="true">›</span>
-      </Link>
-    </li>
+        {href && <span className="pickup-row__chevron" aria-hidden="true">›</span>}
+    </>
+  );
+  return (
+    <li>{href ? <Link to={href} className="pickup-row">{body}</Link>
+      : <div className="pickup-row">{body}</div>}</li>
   );
 }
 
@@ -187,7 +191,7 @@ export default function HistoryPage() {
   return (
     <div className="container pickup-page">
       <PageHeader
-        eyebrow={user.roleLabel ? `${user.name} · ${user.roleLabel}` : user.name}
+        eyebrow={user.name}
         title="History"
         description="What you've posted and what you've bought, claimed or won."
       />

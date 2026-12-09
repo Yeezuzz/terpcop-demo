@@ -30,8 +30,10 @@ async def listing_select(session):
         photo_join = "LEFT JOIN commerce.photo_batches AS p ON p.listing_id = l.id"
     return f"""
         SELECT l.*, {photo_columns}, c.classification, c.sale_mode,
-               c.price_cents, a.deadline AS auction_deadline
+               c.price_cents, a.deadline AS auction_deadline,
+               seller.username AS seller_name
         FROM public."Listings" AS l
+        LEFT JOIN private.public_profiles AS seller ON seller.id = l.seller_id
         {photo_join}
         LEFT JOIN commerce.listings AS c ON c.id = l.commerce_listing_id
         LEFT JOIN commerce.auctions AS a ON a.listing_id = c.id

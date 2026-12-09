@@ -21,11 +21,8 @@ export function pickupModeLine(details: PickupDetails, role: PickupRole | null):
   return role === 'seller' ? `Collect ${money} at pickup` : `Pay ${money} at pickup`;
 }
 
-// Who meets whom, from the acting user's point of view.
-// "You (Alex) pick up from Sam." / "You (Sam) hand off to Alex."
-export function pickupMeetingLine(details: PickupDetails, role: PickupRole | null): string {
+// Use the same account names for both participants.
+export function pickupMeetingLine(details: PickupDetails): string {
   const { buyer, seller } = details;
-  if (role === 'buyer') return `You (${buyer.name}) pick up from ${seller.name}.`;
-  if (role === 'seller') return `You (${seller.name}) hand off to ${buyer.name}.`;
   return `${buyer.name} picks up from ${seller.name}.`;
 }
