@@ -4,11 +4,15 @@ Updated December 9, 2026. Start here for planning and coding in `terpcop-demo`.
 This is a condensed handoff, not a transcript or proof of hosted deployment.
 Keep current decisions here so future work needs only the relevant source files.
 
+## Sourced retail comparisons
+
+Fixed-price and auction cards, details, and the Sell preview can show the lowest verified new offer when it exceeds the asking price or displayed bid. The source and checked date appear on details. The editor keeps the price suggestion separate from the published comparison. The [photo-to-listing guide](photo-to-listing.md#what-the-estimate-means) documents the receipt binding and the migrations required for publishing sourced comparisons.
+
+The December 9 live check found 52 available listings and zero saved comparisons. Forty-seven listings are fictional demo items. A black Owala listing identifies the brand but omits the model and capacity. Both comparison migrations are pending on TerpCop DB. A verified comparison needs an exact product identity and a matching new offer.
+
 ## Main status · December 9
 
 Pulled main through `843edae`. Nihal's PR #20 adds laptop webcam capture and public auction expiry filtering. Aathy's PR #19 adds signed-in Buying and Selling History, the buyer-history API, and SQL preflight/policy scripts; application of the history policy to hosted Supabase was not verified in this check. Expired auctions remain available through details and history and still require finalization for winner/pickup confirmation.
-
-Retail-price strikethrough beside the selling price is **not implemented on this main revision**. Retail estimates currently support the seller's price suggestion; buyer cards and details render the sale price or bid without a crossed-out retail baseline. Live browse cards still use the starting price; signed-in auction details fetch current bids.
 
 Local verification: frontend lint, production build using `bun --bun run build`, all 26 frontend tests, and 26 backend API/photo tests passed. The ordinary build command encountered a local Node/native-module signature error. Backend tests disabled dotenv and Storage cleanup and used mocked dependencies. No physical-camera, hosted database, or complete seller/two-buyer rehearsal was performed. Remaining demo sign-off includes camera capture, hosted multi-photo readback, auction expiry/finalization, participant pickup, and Buying/Selling History on the presenting laptop.
 

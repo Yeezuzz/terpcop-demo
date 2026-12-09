@@ -1,9 +1,9 @@
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import ClassVar
 from unittest.mock import AsyncMock, MagicMock
-import json
 from uuid import uuid4
 
 import httpx
@@ -35,7 +35,10 @@ def test_pickup_names_are_shared_only_with_participants(monkeypatch):
         if "set_config" in str(query):
             active_user = json.loads(params["claims"])["sub"]
             return None
-        assert str(query) == 'SELECT id, username FROM public."Users" WHERE auth_user_id=:id'
+        assert (
+            str(query)
+            == 'SELECT id, username FROM public."Users" WHERE auth_user_id=:id'
+        )
         assert str(params["id"]) == active_user
         selected.append(active_user)
         result = MagicMock()
@@ -44,17 +47,31 @@ def test_pickup_names_are_shared_only_with_participants(monkeypatch):
 
     session.execute.side_effect = execute
     monkeypatch.setattr(commerce, "Session", lambda engine: session)
-    identities = {"Bearer seller": seller, "Bearer buyer": buyer, "Bearer outsider": outsider}
+    identities = {
+        "Bearer seller": seller,
+        "Bearer buyer": buyer,
+        "Bearer outsider": outsider,
+    }
     svc = commerce.Commerce(None, auth=lambda token: identities[token])
-    monkeypatch.setattr(svc, "purchase", lambda session, listing_id: {
-        "listing_id": listing, "seller_id": seller, "buyer_id": buyer,
-        "pickup_location": "Stamp", "pickup_start": None, "pickup_end": None,
-    })
+    monkeypatch.setattr(
+        svc,
+        "purchase",
+        lambda session, listing_id: {
+            "listing_id": listing,
+            "seller_id": seller,
+            "buyer_id": buyer,
+            "pickup_location": "Stamp",
+            "pickup_start": None,
+            "pickup_end": None,
+        },
+    )
     monkeypatch.setattr(main, "service", lambda: svc)
     client = TestClient(main.app)
     results = []
     for who in ("seller", "buyer"):
-        response = client.get(f"/listings/{listing}/pickup", headers={"Authorization": f"Bearer {who}"})
+        response = client.get(
+            f"/listings/{listing}/pickup", headers={"Authorization": f"Bearer {who}"}
+        )
         assert response.status_code == 200
         results.append(response.json())
     assert results[0] == results[1]
@@ -63,7 +80,9 @@ def test_pickup_names_are_shared_only_with_participants(monkeypatch):
     assert str(seller) not in json.dumps(results)
     assert str(buyer) not in json.dumps(results)
     assert len(selected) == 4
-    denied = client.get(f"/listings/{listing}/pickup", headers={"Authorization": "Bearer outsider"})
+    denied = client.get(
+        f"/listings/{listing}/pickup", headers={"Authorization": "Bearer outsider"}
+    )
     assert denied.status_code == 403
     assert len(selected) == 4
 

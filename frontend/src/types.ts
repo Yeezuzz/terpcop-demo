@@ -83,6 +83,7 @@ export interface Listing {
   // Whole dollars. null for free listings; the fixed price for 'fixed';
   // the starting price for 'auction'.
   price: number | null;
+  retailComparison?: RetailOffer | null;
   status: ListingStatus;
   isDemo: boolean;
   // Image URLs (data URLs in the mock). Empty means "use a placeholder".
@@ -164,9 +165,18 @@ export interface LivePriceInput {
   wear: string;
   brand: string;
   size: string;
+  color: string;
+  draft?: { draft_id: string; cover_sha256: string; description: string };
 }
 
 export type ComparablePriceType = 'used sold' | 'used asking' | 'new retail';
+
+export interface RetailOffer {
+  amountCents: number;
+  sourceLabel: string;
+  sourceUrl: string;
+  checkedOn: string;
+}
 
 export interface LivePriceQuote {
   retailUsd: number | null;
@@ -180,6 +190,7 @@ export interface LivePriceQuote {
   limitation: string | null;
   sources: { type: ComparablePriceType; cents: number; condition: Condition; date: string; label: string; url: string }[];
   searchSuggestions: { url: string; label: string }[];
+  comparison?: { offer: RetailOffer; token: string };
 }
 
 export interface PriceSuggestion {
@@ -275,6 +286,7 @@ export interface PublishListingInput {
   mode: ListingMode;
   // Required for 'fixed' and 'auction'; ignored for 'free'.
   price: number | null;
+  retailComparisonToken?: string;
   // Required for 'auction'.
   durationSeconds: number | null;
   photos: string[];

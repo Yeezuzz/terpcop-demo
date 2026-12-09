@@ -27,7 +27,7 @@ from catalog_commerce import (
 )
 from commerce import Commerce, authenticate, fail
 from commerce import engine as commerce_engine
-from database import dispose_engine, get_session
+from database import dispose_engine, get_engine, get_session
 from gemini_listings import (
     MAX_FACTS,
     ProviderUnavailable,
@@ -37,6 +37,7 @@ from gemini_listings import (
 )
 from listing_photos import publish_gallery, read_gallery, sweep_pending
 from listing_prices import PriceInput, price_listing
+from retail_comparisons import has_retail_comparisons, issue_comparison
 
 logger = logging.getLogger(__name__)
 
@@ -157,7 +158,7 @@ async def create_photo_draft(
 
 @app.post("/price-suggestions")
 async def check_listing_prices(
-    request: Request, response: Response, _seller: LinkedSeller
+    request: Request, response: Response, seller: LinkedSeller
 ):
     response.headers["Cache-Control"] = "no-store"
     if gemini_slots.locked():
@@ -169,7 +170,16 @@ async def check_listing_prices(
                 async for chunk in bounded_body(request, MAX_FACTS):
                     data.extend(chunk)
             item = PriceInput.model_validate_json(data)
-            return await price_listing(item)
+            quote = await price_listing(item)
+        comparison = issue_comparison(item, seller, quote["sources"])
+        if comparison:
+            try:
+                async with AsyncSession(get_engine()) as session:
+                    if await has_retail_comparisons(session):
+                        quote["comparison"] = comparison
+            except SQLAlchemyError:
+                logger.warning("Could not check retail comparison availability")
+        return quote
     except ValidationError:
         fail(422, "Check the item identity, category and condition.")
     except TimeoutError:
@@ -379,8 +389,10 @@ async def create_photo_listing(
         fail(429, "Photo publishing is busy. Retry shortly.")
     try:
         async with gallery_slots:
-            listing, draft, images = await read_gallery(request)
-            return await publish_gallery(session, caller, listing, draft, images)
+            listing, draft, images, cover_sha256 = await read_gallery(request)
+            return await publish_gallery(
+                session, caller, listing, draft, images, cover_sha256
+            )
     except (httpx.HTTPError, TimeoutError):
         fail(503, "Photo storage failed. Your draft is still here. Retry publishing.")
     except IntegrityError as exc:

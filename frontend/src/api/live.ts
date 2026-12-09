@@ -5,10 +5,19 @@ import {
   type ApiErrorCode, type Auction, type AuctionState, type BuyerOrder, type Condition, type Listing, type ListingDetails,
   type ListingSummary, type ListListingsParams, type Pickup, type PickupDetails,
   type DraftFacts, type ListingDraft, type LivePriceInput, type LivePriceQuote, type PublishListingInput,
+  type RetailOffer,
 } from '../types';
+
+interface RetailOfferRow {
+  amount_cents: number;
+  source_label: string;
+  source_url: string;
+  checked_on: string;
+}
 
 interface CatalogRow {
   photos?: string[];
+  retail_comparison?: RetailOfferRow | null;
   id: number | string;
   seller_id: number | string;
   seller_name?: string;
@@ -22,6 +31,7 @@ interface CatalogRow {
   sale_mode: 'fixed' | 'auction' | 'claim' | null;
   status: string;
   auction_deadline: string | null;
+  auction_current_bid_cents?: number | null;
   created_at: string;
 }
 
@@ -116,8 +126,14 @@ export async function draftFromPhoto(file: Blob, facts: DraftFacts, signal: Abor
   return request<ListingDraft>('/drafts', 'POST', form, signal);
 }
 
-export function getCurrentPrices(item: LivePriceInput, signal: AbortSignal): Promise<LivePriceQuote> {
-  return request<LivePriceQuote>('/price-suggestions', 'POST', item, signal);
+function retailOffer(row: RetailOfferRow): RetailOffer {
+  return { amountCents: row.amount_cents, sourceLabel: row.source_label, sourceUrl: row.source_url, checkedOn: row.checked_on };
+}
+
+export async function getCurrentPrices(item: LivePriceInput, signal: AbortSignal): Promise<LivePriceQuote> {
+  type QuoteRow = Omit<LivePriceQuote, 'comparison'> & { comparison?: { offer: RetailOfferRow; token: string } };
+  const { comparison, ...quote } = await request<QuoteRow>('/price-suggestions', 'POST', item, signal);
+  return { ...quote, comparison: comparison && { offer: retailOffer(comparison.offer), token: comparison.token } };
 }
 
 function catalogId(value: CatalogRow['id']): string {
@@ -139,12 +155,14 @@ function summary(row: CatalogRow): ListingSummary {
     category: CATEGORIES.find((category) => category.toLowerCase() === row.category?.toLowerCase()) ?? (row.category || 'Other'),
     condition: CONDITIONS.find((condition) => condition === row.condition.toLowerCase()) ?? 'good',
     mode, price: mode === 'free' ? null : row.price_cents === null ? Number(row.asking_price) : row.price_cents / 100,
+    retailComparison: row.retail_comparison ? retailOffer(row.retail_comparison) : null,
     status, isDemo: false, photos: row.photos ?? [], size: null, dropId: null,
     pickupLocation: '', pickupWindowStart: '', pickupWindowEnd: '', createdAt: row.created_at,
   };
   const auction: Auction | null = mode === 'auction' && row.auction_deadline ? {
     listingId: listing.id, startingPrice: listing.price ?? 0, deadline: row.auction_deadline,
-    currentHighBid: null, leaderId: null, closed: status === 'ended',
+    currentHighBid: row.auction_current_bid_cents == null ? null : row.auction_current_bid_cents / 100,
+    leaderId: null, closed: status === 'ended',
   } : null;
   const result = { listing, auction };
   cache.set(listing.id, result);
@@ -207,6 +225,7 @@ export async function publishListing(input: PublishListingInput, draftId: string
     title: input.title, description: input.description,
     category: capitalized(input.category), condition: CATALOG_CONDITIONS[input.condition],
     asking_price: (input.price ?? 0).toFixed(2),
+    retail_comparison_token: input.retailComparisonToken,
     classification: input.mode === 'free' ? 'giveaway' : 'paid',
     sale_mode: input.mode === 'free' ? 'claim' : input.mode,
     auction_duration_seconds: input.mode === 'auction' ? input.durationSeconds : undefined,

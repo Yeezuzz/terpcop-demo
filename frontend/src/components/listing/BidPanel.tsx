@@ -4,9 +4,11 @@ import { closeAuction, placeBid } from '../../api/client';
 import { isLiveDemo } from '../../api/mode';
 import { formatMoney } from '../../format';
 import { useAuctionState } from '../../hooks/useAuctionState';
-import { ApiError, type Auction, type UserId } from '../../types';
+import { eligibleRetailOffer } from '../../retailComparison';
+import { ApiError, type Auction, type RetailOffer, type UserId } from '../../types';
 import Button from '../Button';
 import Countdown from '../Countdown';
+import RetailComparison from '../RetailComparison';
 import StatusPill from '../StatusPill';
 import { currentBidAmount, statusSentence, viewerStatus } from './auctionStatus';
 import PickupLink from './PickupLink';
@@ -17,6 +19,7 @@ interface BidPanelProps {
   userId: UserId;
   // Auction from the listing response, shown until the first poll returns.
   initialAuction: Auction | null;
+  retailOffer?: RetailOffer | null;
   onSold: (pickupId: string | null) => void;
 }
 
@@ -42,7 +45,7 @@ function bidErrorMessage(error: unknown): string {
   }
 }
 
-export default function BidPanel({ listingId, sellerId, userId, initialAuction, onSold }: BidPanelProps) {
+export default function BidPanel({ listingId, sellerId, userId, initialAuction, retailOffer, onSold }: BidPanelProps) {
   const { state, error: pollError, refresh, applyState } = useAuctionState(listingId);
   const reduceMotion = useReducedMotion();
   const inputId = useId();
@@ -86,6 +89,7 @@ export default function BidPanel({ listingId, sellerId, userId, initialAuction, 
   const shownBid = state
     ? currentBidAmount(state)
     : (auction?.currentHighBid ?? auction?.startingPrice ?? null);
+  const offer = ended || auction?.closed ? null : eligibleRetailOffer('auction', shownBid, retailOffer);
   const hasBids = state ? state.auction.currentHighBid !== null : auction?.currentHighBid != null;
   const bidCount = state?.phase ? null : state?.bids.length ?? null;
   const announcement = [bidError, state ? statusSentence(state, status, isSeller) : '']
@@ -155,6 +159,13 @@ export default function BidPanel({ listingId, sellerId, userId, initialAuction, 
   }
 
   const panelClass = ['bid-panel', status ? `bid-panel--${status}` : ''].filter(Boolean).join(' ');
+  const bidAmount = <span className="bid-panel-amount-value">
+    <AnimatePresence mode="popLayout" initial={false}>
+      <motion.span key={shownBid ?? 'none'} className={`bid-panel-amount-number${offer ? ' price--asking' : ''}`} {...fade}>
+        {shownBid === null ? '—' : formatMoney(shownBid)}
+      </motion.span>
+    </AnimatePresence>
+  </span>;
 
   return (
     <section className={panelClass} aria-labelledby={titleId}>
@@ -167,13 +178,7 @@ export default function BidPanel({ listingId, sellerId, userId, initialAuction, 
           <span className="bid-panel-label">
             {ended ? (hasBids ? 'Winning bid' : 'Starting price') : hasBids ? 'Current bid' : 'Starting bid'}
           </span>
-          <span className="bid-panel-amount-value">
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span key={shownBid ?? 'none'} className="bid-panel-amount-number" {...fade}>
-                {shownBid === null ? '—' : formatMoney(shownBid)}
-              </motion.span>
-            </AnimatePresence>
-          </span>
+          {offer ? <RetailComparison offer={offer} showSource>{bidAmount}</RetailComparison> : bidAmount}
         </div>
 
         <div className="bid-panel-status">

@@ -286,13 +286,19 @@ class Commerce:
             text("SELECT set_config('request.jwt.claims', :claims, true)"),
             {"claims": json.dumps({"sub": str(auth_user_id)})},
         )
-        row = session.execute(
-            text('SELECT id, username FROM public."Users" WHERE auth_user_id=:id'),
-            {"id": auth_user_id},
-        ).mappings().first()
-        return {"id": str(row["id"]), "name": row["username"]} if row else {
-            "id": "unknown", "name": "Unknown user"
-        }
+        row = (
+            session.execute(
+                text('SELECT id, username FROM public."Users" WHERE auth_user_id=:id'),
+                {"id": auth_user_id},
+            )
+            .mappings()
+            .first()
+        )
+        return (
+            {"id": str(row["id"]), "name": row["username"]}
+            if row
+            else {"id": "unknown", "name": "Unknown user"}
+        )
 
     def pickup(self, listing_id, token, *, include_profiles=False):
         user = self.auth(token)

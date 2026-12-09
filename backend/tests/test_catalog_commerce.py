@@ -3,14 +3,21 @@
 import json
 import os
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
+from io import BytesIO
 from uuid import UUID, uuid4
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DatabaseError
 
+import listing_photos
+import listing_prices
 import main
+from commerce import Commerce
 from database import get_engine
 
 
@@ -76,6 +83,196 @@ def catalog(monkeypatch):
 
 def headers(user):
     return {"Authorization": f"Bearer {user}"}
+
+
+def test_verified_retail_offer_is_bound_to_publication(catalog, monkeypatch):
+    client, admin, seller, other, _, _ = catalog
+    day = datetime.now(UTC).date().isoformat()
+    urls = [
+        "https://bottles.example/products/freesip-navy-24oz",
+        "https://retail.example/owala-navy-24oz",
+    ]
+    lines = [
+        f"new retail | new | {day} | USD {amount} | Owala FreeSip 24 oz Navy | offer-{index}"
+        for index, amount in enumerate(["29.99", "39.99"])
+    ]
+    offset = len(lines[0]) + 1
+    evidence = {
+        "steps": [
+            {"type": "google_search_result", "result": []},
+            {
+                "type": "url_context_result",
+                "result": [{"url": url, "status": "success"} for url in urls],
+            },
+            {
+                "type": "model_output",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "\n".join(lines),
+                        "annotations": [
+                            {
+                                "type": "url_citation",
+                                "start_index": start,
+                                "end_index": start + len(line),
+                                "url": url,
+                            }
+                            for start, line, url in zip(
+                                [0, offset], lines, urls, strict=True
+                            )
+                        ],
+                    }
+                ],
+            },
+        ],
+    }
+
+    async def grounded(_, payload, **_kwargs):
+        assert "cover_sha256" not in payload["input"]
+        assert "draft_id" not in payload["input"]
+        return evidence
+
+    monkeypatch.setattr(listing_prices, "interact", grounded)
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "test-only")
+    monkeypatch.setattr(
+        listing_photos,
+        "storage",
+        lambda: httpx.AsyncClient(
+            base_url="https://storage.example/",
+            transport=httpx.MockTransport(lambda _: httpx.Response(200)),
+        ),
+    )
+
+    def jpeg(color):
+        image = BytesIO()
+        Image.new("RGB", (64, 64), color).save(image, "JPEG")
+        return image.getvalue()
+
+    cover = jpeg("blue")
+    listing = {
+        **draft(),
+        "title": "Owala FreeSip 24 oz",
+        "description": "Navy Owala bottle",
+        "category": "Household",
+        "sale_mode": "fixed",
+    }
+    del listing["auction_deadline"]
+    query = {
+        "title": listing["title"],
+        "category": listing["category"],
+        "identity": "Owala FreeSip, 24 oz",
+        "condition": "good",
+        "wear": "",
+        "color": "Navy",
+    }
+
+    def quote(draft_id, changes=None):
+        response = client.post(
+            "/price-suggestions",
+            headers=headers(seller),
+            json={
+                **query,
+                **(changes or {}),
+                "draft": {
+                    "draft_id": draft_id,
+                    "description": listing["description"],
+                    "cover_sha256": sha256(cover).hexdigest(),
+                },
+            },
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def publish(draft_id, token=None, changes=None, author=seller, image=cover):
+        response = client.post(
+            "/listings/with-photos",
+            headers=headers(author),
+            data={
+                "draft_id": draft_id,
+                "listing": json.dumps(
+                    {**listing, **(changes or {}), "retail_comparison_token": token}
+                ),
+            },
+            files={"photos": ("cover.jpg", image, "image/jpeg")},
+        )
+        assert response.status_code == 201, response.text
+        return response.json()
+
+    expected = {
+        "amount_cents": 2999,
+        "source_label": "bottles.example",
+        "source_url": urls[0],
+        "checked_on": day,
+    }
+    draft_id = str(uuid4())
+    result = quote(draft_id)
+    assert result["retailUsd"] == 34.99
+    assert result["comparison"]["offer"] == expected
+    token = result["comparison"]["token"]
+    row = publish(draft_id, token)
+    assert row["retail_comparison"] == expected
+    path = f"/listings/{row['id']}"
+    assert client.get(path).json()["retail_comparison"] == expected
+    assert (
+        client.get("/listings", params={"q": listing["title"]}).json()[0][
+            "retail_comparison"
+        ]
+        == expected
+    )
+    assert publish(draft_id, token)["id"] == row["id"]
+    assert publish(draft_id, token, author=other)["retail_comparison"] is None
+    assert publish(str(uuid4()), token)["retail_comparison"] is None
+
+    for changes, image in (
+        ({"description": "Navy Owala FreeSip 32 oz"}, cover),
+        ({"asking_price": "29.99"}, cover),
+        ({"asking_price": "40.00"}, cover),
+        (
+            {
+                "sale_mode": "claim",
+                "classification": "giveaway",
+                "asking_price": "0.00",
+            },
+            cover,
+        ),
+        ({}, jpeg("red")),
+    ):
+        variant_draft = str(uuid4())
+        proof = quote(variant_draft)["comparison"]["token"]
+        assert (
+            publish(variant_draft, proof, changes, image=image)["retail_comparison"]
+            is None
+        )
+
+    invalid_draft = str(uuid4())
+    assert "comparison" not in quote(invalid_draft, {"size": "32 oz"})
+    assert publish(invalid_draft)["retail_comparison"] is None
+    forged_draft = str(uuid4())
+    payload = quote(forged_draft)["comparison"]["token"]
+    assert publish(forged_draft, payload + "0")["retail_comparison"] is None
+
+    auction_draft = str(uuid4())
+    auction = publish(
+        auction_draft,
+        quote(auction_draft)["comparison"]["token"],
+        {"sale_mode": "auction", "auction_duration_seconds": 600},
+    )
+    assert auction["retail_comparison"] == expected
+    assert auction["auction_current_bid_cents"] is None
+    commerce = Commerce(admin, auth=lambda user: user)
+    commerce_id = UUID(auction["commerce_listing_id"])
+    for amount in (2000, 2999):
+        commerce.bid(commerce_id, amount, other)
+        detail = client.get(f"/listings/{auction['id']}").json()
+        assert detail["auction_current_bid_cents"] == amount
+        assert detail["retail_comparison"] == expected
+        results = client.get("/listings", params={"q": listing["title"]}).json()
+        assert next(row for row in results if row["id"] == auction["id"]) == detail
+
+    edited = client.patch(
+        path, headers=headers(seller), json={"title": "Owala FreeSip 32 oz"}
+    )
+    assert edited.status_code == 200 and edited.json()["retail_comparison"] is None
 
 
 def draft():
