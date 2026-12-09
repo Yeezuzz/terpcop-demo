@@ -1,8 +1,9 @@
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import ClassVar
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import httpx
@@ -16,6 +17,74 @@ import catalog_commerce
 import commerce
 import listing_photos
 import main
+
+
+def test_pickup_names_are_shared_only_with_participants(monkeypatch):
+    seller, buyer, outsider, listing = uuid4(), uuid4(), uuid4(), uuid4()
+    profiles = {
+        str(seller): {"id": 7, "username": "Seller"},
+        str(buyer): {"id": 8, "username": "Buyer A"},
+    }
+    selected = []
+    session = MagicMock()
+    session.__enter__.return_value = session
+    active_user = None
+
+    def execute(query, params):
+        nonlocal active_user
+        if "set_config" in str(query):
+            active_user = json.loads(params["claims"])["sub"]
+            return None
+        assert (
+            str(query)
+            == 'SELECT id, username FROM public."Users" WHERE auth_user_id=:id'
+        )
+        assert str(params["id"]) == active_user
+        selected.append(active_user)
+        result = MagicMock()
+        result.mappings.return_value.first.return_value = profiles[active_user]
+        return result
+
+    session.execute.side_effect = execute
+    monkeypatch.setattr(commerce, "Session", lambda engine: session)
+    identities = {
+        "Bearer seller": seller,
+        "Bearer buyer": buyer,
+        "Bearer outsider": outsider,
+    }
+    svc = commerce.Commerce(None, auth=lambda token: identities[token])
+    monkeypatch.setattr(
+        svc,
+        "purchase",
+        lambda session, listing_id: {
+            "listing_id": listing,
+            "seller_id": seller,
+            "buyer_id": buyer,
+            "pickup_location": "Stamp",
+            "pickup_start": None,
+            "pickup_end": None,
+        },
+    )
+    monkeypatch.setattr(main, "service", lambda: svc)
+    client = TestClient(main.app)
+    results = []
+    for who in ("seller", "buyer"):
+        response = client.get(
+            f"/listings/{listing}/pickup", headers={"Authorization": f"Bearer {who}"}
+        )
+        assert response.status_code == 200
+        results.append(response.json())
+    assert results[0] == results[1]
+    assert results[0]["seller"] == {"id": "7", "name": "Seller"}
+    assert results[0]["buyer"] == {"id": "8", "name": "Buyer A"}
+    assert str(seller) not in json.dumps(results)
+    assert str(buyer) not in json.dumps(results)
+    assert len(selected) == 4
+    denied = client.get(
+        f"/listings/{listing}/pickup", headers={"Authorization": "Bearer outsider"}
+    )
+    assert denied.status_code == 403
+    assert len(selected) == 4
 
 
 def test_supabase_auth(monkeypatch):

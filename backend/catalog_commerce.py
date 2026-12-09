@@ -40,8 +40,10 @@ async def listing_select(session):
     return f"""
         SELECT l.*, {photo_columns}, {retail_column} AS retail_comparison, c.classification, c.sale_mode,
                c.price_cents, a.deadline AS auction_deadline,
-               a.current_bid_cents AS auction_current_bid_cents
+               a.current_bid_cents AS auction_current_bid_cents,
+               seller.username AS seller_name
         FROM public."Listings" AS l
+        LEFT JOIN private.public_profiles AS seller ON seller.id = l.seller_id
         {photo_join}
         LEFT JOIN commerce.listings AS c ON c.id = l.commerce_listing_id
         LEFT JOIN commerce.auctions AS a ON a.listing_id = c.id

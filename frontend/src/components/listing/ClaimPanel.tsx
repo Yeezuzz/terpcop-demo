@@ -12,6 +12,7 @@ interface ClaimPanelProps {
   userId: UserId;
   // From ListingDetails: set when a pickup exists and the user is a participant.
   pickupId: string | null;
+  onSold?: (pickupId: string | null) => void;
 }
 
 type Outcome =
@@ -22,7 +23,7 @@ type Outcome =
   | { kind: 'error'; message: string };
 
 // The single primary action for free and fixed-price listings.
-export default function ClaimPanel({ listing, userId, pickupId }: ClaimPanelProps) {
+export default function ClaimPanel({ listing, userId, pickupId, onSold }: ClaimPanelProps) {
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
   const [submitting, setSubmitting] = useState(false);
   const titleId = useId();
@@ -40,9 +41,11 @@ export default function ClaimPanel({ listing, userId, pickupId }: ClaimPanelProp
     try {
       const pickup = isFree ? await claimListing(listing.id) : await reserveListing(listing.id);
       setOutcome({ kind: 'done', pickupId: pickup.id });
+      onSold?.(pickup.id);
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === 'ALREADY_CLAIMED') {
         setOutcome({ kind: 'taken' });
+        onSold?.(null);
       } else if (caught instanceof ApiError && caught.code === 'SELLER_CANNOT_CLAIM') {
         setOutcome({ kind: 'seller' });
       } else {

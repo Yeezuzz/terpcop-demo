@@ -90,11 +90,6 @@
   font-weight: var(--font-weight-bold);
 }
 
-.user-switcher__item-role {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
 .user-switcher__check {
   flex: none;
   width: 16px;

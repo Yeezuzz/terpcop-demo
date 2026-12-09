@@ -546,7 +546,8 @@ export async function listMyListings(actingUserId: UserId): Promise<ListingSumma
   const mine = db.listings
     .filter((listing) => listing.sellerId === actingUserId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .map((listing) => ({ listing, auction: findAuction(db, listing.id) }));
+    .map((listing) => ({ listing, auction: findAuction(db, listing.id),
+      pickupId: visiblePickupId(db, listing.id, actingUserId) }));
   return clone(mine);
 }
 

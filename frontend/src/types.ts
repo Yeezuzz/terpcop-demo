@@ -73,6 +73,7 @@ export interface Listing {
   catalogStatus?: string;
   dropId: string | null;
   sellerId: UserId;
+  sellerName?: string;
   title: string;
   description: string;
   category: string;
@@ -203,6 +204,8 @@ export interface PriceSuggestion {
 export interface ListingSummary {
   listing: Listing;
   auction: Auction | null;
+  // Included in participant history; mock pickup IDs differ from listing IDs.
+  pickupId?: string | null;
 }
 
 export interface ListingDetails {

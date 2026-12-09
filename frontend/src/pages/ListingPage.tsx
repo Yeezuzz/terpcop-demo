@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { getListing } from '../api/client';
 import { buttonClassName } from '../components/buttonStyles';
 import Button from '../components/Button';
@@ -17,6 +17,7 @@ import { capitalize, formatDropDate, formatWindow } from '../format';
 import { useCurrentUser } from '../session';
 import { signInHref } from '../signInRedirect';
 import { ApiError, type ListingDetails } from '../types';
+import { isSoldListing } from '../listingNavigation';
 
 type LoadResult =
   | { id: string; kind: 'loaded'; details: ListingDetails }
@@ -36,6 +37,12 @@ export default function ListingPage() {
   const location = useLocation();
   const [result, setResult] = useState<LoadResult | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const handleSold = useCallback((pickupId: string | null) => {
+    setResult((current) => current?.kind === 'loaded' ? { ...current, details: {
+      ...current.details, pickupId,
+      listing: { ...current.details.listing, catalogStatus: 'Sold' },
+    } } : current);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -101,6 +108,18 @@ export default function ListingPage() {
   }
 
   const { listing, auction, drop, seller, pickupId } = current.details;
+  if (isSoldListing(current.details)) {
+    if (pickupId) return <Navigate to={`/pickups/${pickupId}`} replace />;
+    return (
+      <div className="container listing-page">
+        <PageHeader title="This item has been sold"
+          description="The listing is no longer available. The buyer and seller can find their pickup card in History." />
+        <Link to={user.id === 'signed-out' ? signInHref('/history') : '/history'} className={buttonClassName('secondary')}>
+          {user.id === 'signed-out' ? 'Sign in to view History' : 'View History'}
+        </Link>
+      </div>
+    );
+  }
   const pickupWindow = formatWindow(listing.pickupWindowStart, listing.pickupWindowEnd);
 
   const eyebrow = drop ? (
@@ -175,9 +194,10 @@ export default function ListingPage() {
               userId={user.id}
               initialAuction={auction}
               retailOffer={listing.retailComparison}
+              onSold={handleSold}
             />
           ) : (
-            <ClaimPanel key={listing.id} listing={listing} userId={user.id} pickupId={pickupId} />
+            <ClaimPanel key={listing.id} listing={listing} userId={user.id} pickupId={pickupId} onSold={handleSold} />
           )}
         </div>
       </div>

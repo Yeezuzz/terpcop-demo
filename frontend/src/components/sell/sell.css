@@ -156,10 +156,12 @@
   position: absolute;
   /* Center of the visible light cone in the shelf's 480 × 288 viewBox. */
   left: 47%;
-  top: 58.5%;
+  top: 65%;
   transform: translate(-50%, -50%);
   width: max-content;
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
   gap: 6px;
 }
 .sell-photo-stage .sell-add-photo {

@@ -7,7 +7,7 @@ import { isLiveDemo } from './api/mode';
 import MarketplaceHeader from './components/MarketplaceHeader';
 import HomePage from './pages/HomePage';
 import DemoSignIn from './pages/DemoSignIn';
-import { useCurrentUser } from './session';
+import { refreshCurrentProfile, useCurrentUser } from './session';
 import { safeNextPath, SIGN_IN_PATH, signInHref } from './signInRedirect';
 
 const WelcomePage = lazy(() => import('./pages/WelcomePage'));
@@ -121,6 +121,12 @@ function AppRoutes() {
 }
 
 export default function App() {
+  useEffect(() => {
+    const refresh = () => { void refreshCurrentProfile(); };
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, []);
   return (
     <BrowserRouter useTransitions={false}>
       <a className="skip-link" href="#main">

@@ -392,11 +392,6 @@ a.pickup-row:focus-visible {
   font-weight: var(--font-weight-bold);
 }
 
-.pickup-person__you {
-  font-weight: var(--font-weight-regular);
-  color: var(--color-text-muted);
-}
-
 .pickup-actions {
   display: flex;
   flex-wrap: wrap;

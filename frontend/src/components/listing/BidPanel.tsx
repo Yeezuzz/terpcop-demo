@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useId, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useId, useState, type ChangeEvent, type FormEvent } from 'react';
 import { closeAuction, placeBid } from '../../api/client';
 import { isLiveDemo } from '../../api/mode';
 import { formatMoney } from '../../format';
@@ -20,6 +20,7 @@ interface BidPanelProps {
   // Auction from the listing response, shown until the first poll returns.
   initialAuction: Auction | null;
   retailOffer?: RetailOffer | null;
+  onSold: (pickupId: string | null) => void;
 }
 
 function parseAmount(text: string): number | null {
@@ -44,7 +45,7 @@ function bidErrorMessage(error: unknown): string {
   }
 }
 
-export default function BidPanel({ listingId, sellerId, userId, initialAuction, retailOffer }: BidPanelProps) {
+export default function BidPanel({ listingId, sellerId, userId, initialAuction, retailOffer, onSold }: BidPanelProps) {
   const { state, error: pollError, refresh, applyState } = useAuctionState(listingId);
   const reduceMotion = useReducedMotion();
   const inputId = useId();
@@ -79,7 +80,11 @@ export default function BidPanel({ listingId, sellerId, userId, initialAuction, 
   const status = state ? viewerStatus(state, userId) : null;
   const ended = state?.ended ?? false;
   const awaitingFinalization = state?.phase === 'expired';
-  const sold = state?.phase === 'closed' && state.auction.currentHighBid !== null;
+  const sold = state?.auction.closed && state.auction.currentHighBid !== null;
+  const pickupId = state?.pickupId ?? null;
+  useEffect(() => {
+    if (sold) onSold(pickupId);
+  }, [sold, pickupId, onSold]);
   const auction = state?.auction ?? initialAuction;
   const shownBid = state
     ? currentBidAmount(state)

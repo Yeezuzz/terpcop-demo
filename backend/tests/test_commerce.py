@@ -333,6 +333,16 @@ def test_bid_insert_rolls_back_if_leader_update_fails(svc):
 
 
 def test_http_database_flow(svc, monkeypatch):
+    # This fixture owns commerce only; catalog profile/RLS behavior is tested
+    # separately. Supply public profile names at that boundary.
+    monkeypatch.setattr(
+        svc,
+        "pickup_profile",
+        lambda session, user: {
+            "id": "7" if user == SELLER else "8",
+            "name": "Seller" if user == SELLER else "Buyer A",
+        },
+    )
     monkeypatch.setattr(main, "service", lambda: svc)
     monkeypatch.setenv("DEMO_PAYMENT_ENABLED", "true")
     client = TestClient(main.app)
