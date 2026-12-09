@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import text
 
+from database import table_exists
 from listing_prices import https_url, identity_match
 
 
@@ -120,8 +121,8 @@ def redeem_comparison(listing, seller, draft_id, cover_sha256):
 
 async def has_retail_comparisons(session):
     if "has_retail_comparisons" not in session.info:
-        session.info["has_retail_comparisons"] = await session.scalar(
-            text("SELECT to_regclass('commerce.retail_comparisons') IS NOT NULL")
+        session.info["has_retail_comparisons"] = await table_exists(
+            session, "commerce.retail_comparisons"
         )
     return session.info["has_retail_comparisons"]
 

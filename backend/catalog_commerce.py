@@ -10,6 +10,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 from sqlalchemy import text
 
 from commerce import fail
+from database import table_exists
 from retail_comparisons import has_retail_comparisons
 
 PHOTO_BUCKET = "listing-photos"
@@ -17,8 +18,8 @@ PHOTO_BUCKET = "listing-photos"
 
 async def has_photo_batches(session):
     if "has_photo_batches" not in session.info:
-        session.info["has_photo_batches"] = await session.scalar(
-            text("SELECT to_regclass('commerce.photo_batches') IS NOT NULL")
+        session.info["has_photo_batches"] = await table_exists(
+            session, "commerce.photo_batches"
         )
     return session.info["has_photo_batches"]
 

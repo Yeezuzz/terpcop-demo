@@ -1,5 +1,7 @@
 import asyncio
+import base64
 import json
+import time
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import ClassVar
@@ -87,27 +89,87 @@ def test_pickup_names_are_shared_only_with_participants(monkeypatch):
     assert len(selected) == 4
 
 
-def test_supabase_auth(monkeypatch):
-    user = uuid4()
+class FakeAuthClient:
+    def __init__(self, respond):
+        self.respond = respond
+        self.calls = 0
+
+    def get(self, url, headers, timeout):
+        self.calls += 1
+        return self.respond(url, headers, timeout)
+
+
+def signed_token(exp):
+    def part(data):
+        raw = json.dumps(data).encode()
+        return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+    return "Bearer " + ".".join([part({"alg": "none"}), part({"exp": exp}), "sig"])
+
+
+@pytest.fixture
+def auth_env(monkeypatch):
     monkeypatch.setenv("SUPABASE_URL", "http://localhost:54321")
     monkeypatch.delenv("SUPABASE_PUBLISHABLE_KEY", raising=False)
     monkeypatch.setenv("SUPABASE_ANON_KEY", "public-key")
+    commerce._auth_cache.clear()
+    yield monkeypatch
+    commerce._auth_cache.clear()
 
-    def get(url, headers, timeout):
+
+def test_supabase_auth(auth_env):
+    user = uuid4()
+
+    def respond(url, headers, timeout):
         assert url == "http://localhost:54321/auth/v1/user"
         assert headers == {"Authorization": "Bearer session", "apikey": "public-key"}
         assert timeout == 5
         return httpx.Response(200, json={"id": str(user)})
 
-    monkeypatch.setattr(commerce.httpx, "get", get)
+    auth_env.setattr(commerce, "auth_client", lambda: FakeAuthClient(respond))
     assert commerce.authenticate("Bearer session") == user
     with pytest.raises(HTTPException) as exc:
         commerce.authenticate(None)
     assert exc.value.status_code == 401
-    monkeypatch.setattr(commerce.httpx, "get", lambda *a, **kw: httpx.Response(401))
+    bad = FakeAuthClient(lambda *a: httpx.Response(401))
+    auth_env.setattr(commerce, "auth_client", lambda: bad)
     with pytest.raises(HTTPException) as exc:
         commerce.authenticate("Bearer bad")
     assert exc.value.status_code == 401
+
+
+def test_confirmed_session_is_reused_briefly(auth_env):
+    user = uuid4()
+    client = FakeAuthClient(lambda *a: httpx.Response(200, json={"id": str(user)}))
+    auth_env.setattr(commerce, "auth_client", lambda: client)
+    token = signed_token(time.time() + 3600)
+    assert commerce.authenticate(token) == user
+    assert commerce.authenticate(token) == user
+    assert client.calls == 1
+    clock = time.monotonic() + commerce.AUTH_CACHE_SECONDS + 1
+    auth_env.setattr(commerce.time, "monotonic", lambda: clock)
+    assert commerce.authenticate(token) == user
+    assert client.calls == 2
+
+
+def test_session_is_not_reused_past_token_expiry(auth_env):
+    user = uuid4()
+    client = FakeAuthClient(lambda *a: httpx.Response(200, json={"id": str(user)}))
+    auth_env.setattr(commerce, "auth_client", lambda: client)
+    for token in (signed_token(time.time() - 5), "Bearer opaque-token"):
+        commerce.authenticate(token)
+        commerce.authenticate(token)
+    assert client.calls == 4
+
+
+def test_rejected_session_is_never_cached(auth_env):
+    client = FakeAuthClient(lambda *a: httpx.Response(401))
+    auth_env.setattr(commerce, "auth_client", lambda: client)
+    token = signed_token(time.time() + 3600)
+    for _ in range(2):
+        with pytest.raises(HTTPException):
+            commerce.authenticate(token)
+    assert client.calls == 2
 
 
 def test_api_input_and_auth_header(monkeypatch):

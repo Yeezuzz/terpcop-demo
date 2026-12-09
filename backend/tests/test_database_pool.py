@@ -1,7 +1,8 @@
 import asyncio
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.pool import QueuePool
 
 import commerce
 import database
@@ -29,7 +30,7 @@ def test_catalog_engine_is_small_and_pooler_safe(pooler_env):
         assert pool._max_overflow == 5
         assert pool._timeout == 30
         assert pool._recycle == 300
-        assert pool._pre_ping
+        assert not pool._pre_ping
         _, params = engine.sync_engine.dialect.create_connect_args(
             engine.sync_engine.url
         )
@@ -111,3 +112,71 @@ def test_bad_pool_size_fails_fast(pooler_env, value):
     pooler_env.setenv("DB_POOL_SIZE", value)
     with pytest.raises(RuntimeError, match="DB_POOL_SIZE"):
         database.pool_options()
+
+
+def sqlite_engine(monkeypatch, idle_seconds):
+    monkeypatch.setenv("DB_IDLE_PING_SECONDS", str(idle_seconds))
+    engine = create_engine("sqlite://", poolclass=QueuePool, pool_size=1)
+    pings = []
+    real_ping = engine.dialect.do_ping
+
+    def counting_ping(dbapi_connection):
+        pings.append(1)
+        return real_ping(dbapi_connection)
+
+    monkeypatch.setattr(engine.dialect, "do_ping", counting_ping)
+    return database.ping_after_idle(engine), pings
+
+
+def test_warm_connections_skip_the_ping(monkeypatch):
+    engine, pings = sqlite_engine(monkeypatch, 30)
+    for _ in range(3):
+        with engine.connect() as conn:
+            conn.execute(text("select 1"))
+    assert pings == []
+
+
+def test_idle_connections_are_pinged(monkeypatch):
+    engine, pings = sqlite_engine(monkeypatch, 0)
+    for _ in range(3):
+        with engine.connect() as conn:
+            conn.execute(text("select 1"))
+    assert len(pings) == 2
+
+
+def test_dead_idle_connection_is_replaced(monkeypatch):
+    engine, _ = sqlite_engine(monkeypatch, 0)
+    with engine.connect() as conn:
+        first = conn.connection.dbapi_connection
+
+    def closed(dbapi_connection):
+        raise OSError("closed by the pooler")
+
+    monkeypatch.setattr(engine.dialect, "do_ping", closed)
+    with engine.connect() as conn:
+        assert conn.connection.dbapi_connection is not first
+        assert conn.execute(text("select 1")).scalar() == 1
+
+
+def test_found_tables_are_remembered():
+    engine = create_engine("sqlite://")
+    calls = []
+
+    class Session:
+        bind = engine
+
+        def __init__(self, answer):
+            self.answer = answer
+
+        async def scalar(self, statement, params):
+            calls.append(params["name"])
+            return self.answer
+
+    async def run():
+        assert await database.table_exists(Session(True), "commerce.photo_batches")
+        assert await database.table_exists(Session(False), "commerce.photo_batches")
+        assert not await database.table_exists(Session(False), "commerce.other")
+        assert not await database.table_exists(Session(False), "commerce.other")
+
+    asyncio.run(run())
+    assert calls == ["commerce.photo_batches", "commerce.other", "commerce.other"]
