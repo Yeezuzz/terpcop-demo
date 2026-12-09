@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
-from database import get_database_url
+from database import get_database_url, pool_options
 
 
 def engine():
@@ -20,7 +20,14 @@ def engine():
         and "sslmode" not in url.query
     ):
         url = url.update_query_dict({"sslmode": "require"})
-    return create_engine(url, pool_pre_ping=True, hide_parameters=True)
+    # prepare_threshold=None turns off server-side prepared statements, which
+    # Supabase's transaction pooler cannot carry between transactions.
+    return create_engine(
+        url,
+        connect_args={"prepare_threshold": None},
+        hide_parameters=True,
+        **pool_options(),
+    )
 
 
 def fail(code, message, **extra):

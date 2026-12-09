@@ -6,7 +6,7 @@ Use the Supabase project named **TerpCop DB**. Confirm its project ref in Dashbo
 
 1. In the Dashboard for **TerpCop DB**, run [the read-only demo preflight](../backend/sql/terpcop_hosted_demo_preflight.sql). It checks the catalog, commerce tables, pickup columns, Auth mapping, role and status trigger. Resolve missing pieces through a reviewed schema change based on the actual hosted database. The disposable catalog baseline and local reset script must never be used here.
 2. Confirm the versioned [backend handoff](../backend/HANDOFF.md) and verify grants, row-level security and the restricted `marketplace_api` login. Provide one approved demo seller and two buyers with linked `public."Users".auth_user_id` profiles. Confirm who may create the dedicated rehearsal listing in this shared project.
-3. Share the project URL and publishable key, and provide the restricted Postgres session-pooler URL through the team’s private credential channel. Keep the password and any privileged keys out of Git and shared notes. If a connection password or privileged key appeared in the shared doc, rotate it.
+3. Share the project URL and publishable key, and provide the restricted Postgres transaction-pooler URL through the team’s private credential channel. Keep the password and any privileged keys out of Git and shared notes. If a connection password or privileged key appeared in the shared doc, rotate it.
 
 ## Published photos
 
@@ -21,12 +21,12 @@ The picker compresses up to ten JPEGs. FastAPI validates and re-encodes them bef
 
 ## Configure the laptop
 
-Use the same Dashboard project URL and publishable key in both files. The Auth URL is the standard HTTPS project URL ending in `.supabase.co`. Use the session pooler URI for the restricted database login from Jason, with TLS enabled. The database URL stays in the backend.
+Use the same Dashboard project URL and publishable key in both files. The Auth URL is the standard HTTPS project URL ending in `.supabase.co`. Use the transaction pooler URI (port 6543) for the restricted database login from Jason, with TLS enabled. The database URL stays in the backend. FastAPI turns off server-side prepared statements so it works through the transaction pooler, and keeps each of its two connection pools small: by default at most 4 connections each (`DB_POOL_SIZE=2` plus `DB_MAX_OVERFLOW=2`), so 8 per FastAPI process. Raise them only if requests wait on the pool.
 
 `backend/.env` (start from `backend/.env.example`):
 
 ```dotenv
-DATABASE_URL=<restricted marketplace_api session-pooler URL with TLS>
+DATABASE_URL=<restricted marketplace_api transaction-pooler URL (port 6543) with TLS>
 SUPABASE_URL=https://<terpcop-project-ref>.supabase.co
 SUPABASE_PUBLISHABLE_KEY=<publishable key>
 SUPABASE_SECRET_KEY=<server-only project secret key>

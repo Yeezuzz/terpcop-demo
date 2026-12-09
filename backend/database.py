@@ -2,6 +2,7 @@ import os
 from collections.abc import AsyncIterator
 from functools import lru_cache
 from pathlib import Path
+from uuid import uuid4
 
 from dotenv import load_dotenv
 from sqlalchemy.engine import make_url
@@ -17,10 +18,44 @@ def get_database_url():
     return make_url(url)
 
 
+def env_int(name, default, minimum):
+    value = os.getenv(name, "").strip()
+    if not value:
+        return default
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise RuntimeError(f"{name} must be a whole number.") from exc
+    if number < minimum:
+        raise RuntimeError(f"{name} must be at least {minimum}.")
+    return number
+
+
+def pool_options():
+    """Keep each engine small. Supabase's pooler does the real pooling.
+
+    The backend has two engines (catalog and commerce), so the most server
+    connections one FastAPI process can hold is 2 * (size + overflow).
+    """
+    return {
+        "pool_size": env_int("DB_POOL_SIZE", 2, 1),
+        "max_overflow": env_int("DB_MAX_OVERFLOW", 2, 0),
+        "pool_timeout": env_int("DB_POOL_TIMEOUT", 10, 1),
+        # Drop idle connections before Supavisor or Postgres closes them.
+        "pool_recycle": 300,
+        "pool_pre_ping": True,
+    }
+
+
 @lru_cache
 def get_engine():
     url = get_database_url()
-    connect_args = {}
+    # The transaction pooler can hand each transaction a different server
+    # connection, so server-side prepared statements must be off.
+    connect_args = {
+        "statement_cache_size": 0,
+        "prepared_statement_name_func": lambda: f"__asyncpg_{uuid4()}__",
+    }
     sslmode = url.query.get("sslmode")
     if sslmode or (
         url.host and url.host.endswith((".supabase.co", ".pooler.supabase.com"))
@@ -28,10 +63,12 @@ def get_engine():
         url = url.difference_update_query(["sslmode"])
         connect_args["ssl"] = sslmode or "require"
     return create_async_engine(
-        url.set(drivername="postgresql+asyncpg"),
-        pool_pre_ping=True,
+        url.set(drivername="postgresql+asyncpg").update_query_dict(
+            {"prepared_statement_cache_size": "0"}
+        ),
         connect_args=connect_args,
         hide_parameters=True,
+        **pool_options(),
     )
 
 
