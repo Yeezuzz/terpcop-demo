@@ -5,7 +5,7 @@ import { isLiveDemo } from '../../api/mode';
 import { formatMoney } from '../../format';
 import { useAuctionState } from '../../hooks/useAuctionState';
 import { eligibleRetailOffer } from '../../retailComparison';
-import { ApiError, type Auction, type RetailOffer, type UserId } from '../../types';
+import { ApiError, type Auction, type DisplayRetailOffer, type UserId } from '../../types';
 import Button from '../Button';
 import Countdown from '../Countdown';
 import RetailComparison from '../RetailComparison';
@@ -19,7 +19,7 @@ interface BidPanelProps {
   userId: UserId;
   // Auction from the listing response, shown until the first poll returns.
   initialAuction: Auction | null;
-  retailOffer?: RetailOffer | null;
+  retailOffer?: DisplayRetailOffer | null;
   onSold: (pickupId: string | null) => void;
 }
 

@@ -8,7 +8,7 @@ Keep current decisions here so future work needs only the relevant source files.
 
 Fixed-price and auction cards, details, and the Sell preview can show the lowest verified new offer when it exceeds the asking price or displayed bid. The source and checked date appear on details. The editor keeps the price suggestion separate from the published comparison. The [photo-to-listing guide](photo-to-listing.md#what-the-estimate-means) documents the receipt binding and the migrations required for publishing sourced comparisons.
 
-The December 9 live check found 52 available listings and zero saved comparisons. Forty-seven listings are fictional demo items. A black Owala listing identifies the brand but omits the model and capacity. Both comparison migrations are pending on TerpCop DB. A verified comparison needs an exact product identity and a matching new offer.
+TerpCop DB has both comparison migrations. The December 9 check found no saved verified offers. Marked hackathon listings can show a clearly labeled Sample retail amount on the live marketplace. The sample is based on the published asking price or opening bid and stays fixed during bidding. Saved verified offers take precedence. A real comparison needs an exact item and a matching new offer.
 
 ## Main status · December 9
 

@@ -1,5 +1,6 @@
 import { getAccessToken, getCurrentUserId } from '../session';
 import { isSoldListing } from '../listingNavigation';
+import { DEMO_LISTING_NOTICE, sampleRetailOffer } from '../retailComparison';
 import {
   ApiError, CATEGORIES, CONDITIONS,
   type ApiErrorCode, type Auction, type AuctionState, type BuyerOrder, type Condition, type Listing, type ListingDetails,
@@ -147,16 +148,19 @@ function summary(row: CatalogRow): ListingSummary {
   const mode = row.sale_mode === 'auction' ? 'auction' : row.sale_mode === 'claim' ? 'free' : 'fixed';
   const status = row.status === 'Available' ? 'active' : row.status === 'Sold' && mode === 'free' ? 'claimed'
     : row.status === 'Sold' && mode === 'fixed' ? 'reserved' : 'ended';
+  const description = row.description ?? '';
+  const isDemo = description.startsWith(DEMO_LISTING_NOTICE);
+  const price = mode === 'free' ? null : row.price_cents === null ? Number(row.asking_price) : row.price_cents / 100;
   const listing: Listing = {
     id: catalogId(row.id), commerceListingId: row.commerce_listing_id,
     catalogStatus: row.status, sellerId: catalogId(row.seller_id),
     sellerName: row.seller_name,
-    title: row.title, description: row.description ?? '',
+    title: row.title, description,
     category: CATEGORIES.find((category) => category.toLowerCase() === row.category?.toLowerCase()) ?? (row.category || 'Other'),
     condition: CONDITIONS.find((condition) => condition === row.condition.toLowerCase()) ?? 'good',
-    mode, price: mode === 'free' ? null : row.price_cents === null ? Number(row.asking_price) : row.price_cents / 100,
-    retailComparison: row.retail_comparison ? retailOffer(row.retail_comparison) : null,
-    status, isDemo: false, photos: row.photos ?? [], size: null, dropId: null,
+    mode, price,
+    retailComparison: row.retail_comparison ? retailOffer(row.retail_comparison) : sampleRetailOffer({ isDemo, status, mode, price }),
+    status, isDemo, photos: row.photos ?? [], size: null, dropId: null,
     pickupLocation: '', pickupWindowStart: '', pickupWindowEnd: '', createdAt: row.created_at,
   };
   const auction: Auction | null = mode === 'auction' && row.auction_deadline ? {

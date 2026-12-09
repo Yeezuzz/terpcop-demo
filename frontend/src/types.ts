@@ -83,7 +83,7 @@ export interface Listing {
   // Whole dollars. null for free listings; the fixed price for 'fixed';
   // the starting price for 'auction'.
   price: number | null;
-  retailComparison?: RetailOffer | null;
+  retailComparison?: DisplayRetailOffer | null;
   status: ListingStatus;
   isDemo: boolean;
   // Image URLs (data URLs in the mock). Empty means "use a placeholder".
@@ -177,6 +177,8 @@ export interface RetailOffer {
   sourceUrl: string;
   checkedOn: string;
 }
+
+export type DisplayRetailOffer = RetailOffer | { amountCents: number; sample: true };
 
 export interface LivePriceQuote {
   retailUsd: number | null;
