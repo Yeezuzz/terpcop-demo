@@ -1,12 +1,14 @@
 import { formatMoney } from '../format';
+import { eligibleRetailOffer } from '../retailComparison';
 import type { Auction, Listing } from '../types';
 import Countdown from './Countdown';
 import ListingPhoto from './ListingPhoto';
+import RetailComparison from './RetailComparison';
 import SizeBadge from './SizeBadge';
 import StatusPill from './StatusPill';
 
 type CardItem = Pick<Listing, 'id' | 'photos' | 'title' | 'mode' | 'price' | 'size' | 'condition'>
-  & Partial<Pick<Listing, 'status'>>;
+  & Partial<Pick<Listing, 'status' | 'retailComparison'>>;
 
 export default function ListingCardBody({ listing, auction, startingBid = false, missingPrice = 'Price unavailable' }: {
   listing: CardItem;
@@ -18,6 +20,7 @@ export default function ListingCardBody({ listing, auction, startingBid = false,
     listing.status === 'claimed' || listing.status === 'reserved' || listing.status === 'ended'
       ? listing.status : null;
   const amount = auction?.currentHighBid ?? listing.price;
+  const offer = eligibleRetailOffer(listing.mode, listing.price, listing.retailComparison);
   return (
     <>
       <ListingPhoto listing={listing} decorative placeholder="icon">
@@ -30,8 +33,11 @@ export default function ListingCardBody({ listing, auction, startingBid = false,
         {inactive && <StatusPill status={inactive} className="listing-card__badge" />}
       </ListingPhoto>
       <div className="listing-card__meta">
-        <strong className="price">{listing.mode === 'free' ? 'Free' : amount === null ? missingPrice : formatMoney(amount)}</strong>
-        {(auction || startingBid) && <span>{auction?.currentHighBid == null ? 'Starting bid' : 'Current bid'}</span>}
+        <strong className={`price${listing.mode === 'fixed' && amount !== null ? ' price--asking' : ''}`}>
+          {listing.mode === 'free' ? 'Free' : amount === null ? missingPrice : formatMoney(amount)}
+        </strong>
+        {offer && <RetailComparison offer={offer} />}
+        {(listing.mode === 'auction' || startingBid) && <span>{auction?.currentHighBid == null ? 'Starting bid' : 'Current bid'}</span>}
         {listing.size && <SizeBadge size={listing.size} />}
       </div>
       <h3 className="listing-card__title">{listing.title}</h3>

@@ -1,8 +1,10 @@
 import { isLiveDemo } from '../../api/mode';
 import { capitalize, formatDropDate, formatMoney } from '../../format';
-import type { Drop } from '../../types';
+import { eligibleRetailOffer } from '../../retailComparison';
+import type { Drop, RetailOffer } from '../../types';
 import ListingGallery from '../ListingGallery';
 import ListingFacts from '../listing/ListingFacts';
+import RetailComparison from '../RetailComparison';
 import '../listing/listing.css';
 import { auctionDurationLabel, draftPickupWindow, listingDescription, parsePrice, type SellFormValues } from './sellForm';
 import type { useListingPhotos } from './useListingPhotos';
@@ -13,12 +15,14 @@ interface ListingPreviewProps {
   gallery: Pick<ReturnType<typeof useListingPhotos>, 'ready' | 'selectedIndex' | 'select'>;
   sellerName: string;
   drop?: Drop;
+  retailOffer?: RetailOffer;
 }
 
-export default function ListingPreview({ values, priceText, gallery, sellerName, drop }: ListingPreviewProps) {
+export default function ListingPreview({ values, priceText, gallery, sellerName, drop, retailOffer }: ListingPreviewProps) {
   const title = values.title.trim() || 'Listing title';
   const amount = parsePrice(priceText);
   const auction = values.mode === 'auction';
+  const offer = eligibleRetailOffer(values.mode, amount, retailOffer);
   const duration = auction && auctionDurationLabel(values);
   const category = drop ? `${drop.name} · ${formatDropDate(drop.date)}` : values.category;
   const pickupLocation = isLiveDemo ? null : values.pickupLocation.trim();
@@ -34,9 +38,12 @@ export default function ListingPreview({ values, priceText, gallery, sellerName,
         <div className="sell-preview__details">
           <header>
             <h3>{title}</h3>
-            <p className="sell-preview__price">
+            <p className="sell-preview__price price-with-retail">
               {auction && <span>Starting bid </span>}
-              <strong>{amount === null ? 'Price pending' : formatMoney(amount)}</strong>
+              <strong className={!auction && amount !== null ? 'price--asking' : undefined}>
+                {amount === null ? 'Price pending' : formatMoney(amount)}
+              </strong>
+              {offer && <RetailComparison offer={offer} showSource />}
             </p>
             {duration && <p className="sell-preview__duration">Auction length · {duration}</p>}
           </header>

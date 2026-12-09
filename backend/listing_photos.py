@@ -1,6 +1,7 @@
 """Publish ordered public product JPEGs with a durable retry and cleanup record."""
 
 import asyncio
+import hashlib
 import logging
 import os
 from uuid import UUID
@@ -25,6 +26,11 @@ from catalog_commerce import (
 from commerce import fail
 from database import get_engine
 from gemini_listings import bounded_body, normalize_photo
+from retail_comparisons import (
+    has_retail_comparisons,
+    redeem_comparison,
+    save_comparison,
+)
 
 logger = logging.getLogger(__name__)
 MAX_FILE = 256 * 1024
@@ -58,6 +64,7 @@ async def read_gallery(request: Request):
                 ):
                     fail(422, "Choose 1 to 10 photos.")
                 images = []
+                cover_sha256 = None
                 for file in files:
                     if (
                         not isinstance(file, UploadFile)
@@ -67,13 +74,15 @@ async def read_gallery(request: Request):
                     data = await file.read(MAX_FILE + 1)
                     if len(data) > MAX_FILE:
                         fail(413, "Each prepared photo must be at most 256 KiB.")
+                    if not images:
+                        cover_sha256 = hashlib.sha256(data).hexdigest()
                     image = await asyncio.to_thread(
                         normalize_photo, data, file.content_type
                     )
                     if len(image) > 524288:
                         fail(413, "Choose a smaller photo.")
                     images.append(image)
-                return listing, draft, images
+                return listing, draft, images, cover_sha256
             finally:
                 await form.close()
     except ValidationError as exc:
@@ -142,7 +151,7 @@ async def sweep_pending():
         await asyncio.sleep(300)
 
 
-async def publish_gallery(session, caller, listing, draft, images):
+async def publish_gallery(session, caller, listing, draft, images, cover_sha256=None):
     storage_key()
     params = {"seller": caller, "draft": draft, "count": len(images)}
     async with session.begin():
@@ -180,6 +189,9 @@ async def publish_gallery(session, caller, listing, draft, images):
                 result.raise_for_status()
         async with session.begin():
             row = await publish(session, listing, caller)
+            offer = redeem_comparison(listing, row["seller_id"], draft, cover_sha256)
+            if offer and await has_retail_comparisons(session):
+                await save_comparison(session, row["id"], offer)
             attached = await session.scalar(
                 text("""UPDATE commerce.photo_batches
                 SET listing_id=:listing WHERE id=:batch AND listing_id IS NULL RETURNING id"""),

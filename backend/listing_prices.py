@@ -7,6 +7,7 @@ from decimal import Decimal
 from html.parser import HTMLParser
 from statistics import median
 from urllib.parse import parse_qsl, urlencode, urlsplit
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -29,6 +30,13 @@ PRICE_LINE = re.compile(
 )
 
 
+class DraftBinding(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    draft_id: UUID
+    cover_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    description: str = Field(max_length=5000)
+
+
 class PriceInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: Short
@@ -38,6 +46,8 @@ class PriceInput(BaseModel):
     wear: str = Field(max_length=2002)
     brand: Short = ""
     size: Short = ""
+    color: Short = ""
+    draft: DraftBinding | None = None
 
 
 def https_url(value) -> str | None:
@@ -172,7 +182,7 @@ def verified_samples(result: dict, item: PriceInput, today: date) -> list[dict]:
     samples = []
     seen: set[str] = set()
     seen_offers: set[str] = set()
-    required = [*item.identity.split(","), item.brand, item.size]
+    required = [*item.identity.split(","), item.brand, item.size, item.color]
     for block in text_blocks(result):
         text = block["text"]
         for match in PRICE_LINE.finditer(text):
@@ -284,7 +294,7 @@ async def price_listing(item: PriceInput) -> dict:
                 " | retailer and stable offer ID. Use today's UTC date for each verified price. "
                 "Return no rows if the evidence is missing."
             ),
-            "input": f"Today's UTC date: {today.isoformat()}\nItem details: {item.model_dump_json()}",
+            "input": f"Today's UTC date: {today.isoformat()}\nItem details: {item.model_dump_json(exclude={'draft'})}",
             "tools": [{"type": "google_search"}, {"type": "url_context"}],
             "generation_config": {"max_output_tokens": 2000, "thinking_level": "low"},
         },

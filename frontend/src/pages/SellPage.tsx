@@ -19,6 +19,7 @@ import ListingCardBody from '../components/ListingCardBody';
 import SellerShelf from '../components/sell/SellerShelf';
 import { resaleSuggestion } from '../components/sell/resaleSuggestion';
 import { capitalize, formatMoney } from '../format';
+import { eligibleRetailOffer } from '../retailComparison';
 import ListingPreview from '../components/sell/ListingPreview';
 import LivePricing from '../components/sell/LivePricing';
 import { useListingPhotos } from '../components/sell/useListingPhotos';
@@ -36,6 +37,7 @@ import {
   focusFirstInvalid,
   parsePrice,
   initialValues,
+  listingDescription,
   toPublishInput,
   sizeRequired,
   validate,
@@ -59,7 +61,7 @@ function priceInput(values: SellFormValues, identity: string): LivePriceInput | 
   if (!identity.trim() || !values.category || !values.title.trim()) return null;
   return {
     identity, title: values.title, category: values.category, condition: values.condition,
-    wear: values.damage, brand: values.brand, size: values.size,
+    wear: values.damage, brand: values.brand, size: values.size, color: values.color,
   };
 }
 
@@ -69,6 +71,10 @@ function draftItemKey(values: SellFormValues, identity: string, coverId?: string
 
 function quoteKey(input: LivePriceInput, values: SellFormValues, coverId?: string) {
   return JSON.stringify([draftItemKey(values, input.identity, coverId), values.color, values.description]);
+}
+
+function comparisonKey(values: SellFormValues, identity: string, coverId?: string) {
+  return JSON.stringify([draftItemKey(values, identity, coverId), listingDescription(values), values.size]);
 }
 
 export default function SellPage() {
@@ -94,7 +100,7 @@ export default function SellPage() {
     key: string;
     estimate: NonNullable<ListingDraft['priceEstimate']>;
   } | null>(null);
-  const [liveQuote, setLiveQuote] = useState<{ key: string; data: LivePriceQuote } | null>(null);
+  const [liveQuote, setLiveQuote] = useState<{ key: string; comparisonKey: string; data: LivePriceQuote } | null>(null);
 
   const [values, setValues] = useState<SellFormValues>(initialValues);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -179,6 +185,7 @@ export default function SellPage() {
   const quoteInput = priceInput(values, identity);
   const currentQuoteKey = quoteInput ? quoteKey(quoteInput, values, cover?.id) : null;
   const quote = liveQuote?.key === currentQuoteKey ? liveQuote : null;
+  const comparison = quote?.comparisonKey === comparisonKey(values, identity, cover?.id) ? quote?.data.comparison : undefined;
 
   const estimate = draftEstimate?.key === draftItemKey(values, identity, cover?.id)
     ? draftEstimate.estimate : null;
@@ -253,13 +260,20 @@ export default function SellPage() {
     updateValues({ price: '', priceTouched: false });
   }
 
-  async function refreshCurrentPrices(input: LivePriceInput, key: string) {
+  async function refreshCurrentPrices(input: LivePriceInput, generated: SellFormValues, photo: NonNullable<typeof cover>) {
     priceRequest.current?.abort();
     const request = new AbortController();
     priceRequest.current = request;
     try {
-      const data = await getCurrentPrices(input, request.signal);
-      if (!request.signal.aborted) setLiveQuote({ key, data });
+      const description = listingDescription(generated);
+      const image = await (await fetch(photo.url, { signal: request.signal })).arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', image);
+      const coverSha = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      const draft = description.length <= 5000 ? { draft_id: draftId, cover_sha256: coverSha, description } : undefined;
+      const data = await getCurrentPrices({ ...input, draft }, request.signal);
+      if (!request.signal.aborted) setLiveQuote({
+        key: quoteKey(input, generated, photo.id), comparisonKey: comparisonKey(generated, input.identity, photo.id), data,
+      });
     } catch {
       // The optional lookup can fail. Keep the photo estimate and any seller-entered amount.
     }
@@ -346,7 +360,7 @@ export default function SellPage() {
       setActiveStep(2);
       setDraftVersion((version) => version + 1);
       const input = priceInput(next, exactItem);
-      if (isLiveDemo && input) void refreshCurrentPrices(input, quoteKey(input, next, cover.id));
+      if (isLiveDemo && input) void refreshCurrentPrices(input, next, cover);
     } catch (error) {
       if (!request.signal.aborted) setDraftError(error instanceof Error ? error.message : 'Could not generate a draft. Try again or enter the details yourself.');
     } finally {
@@ -379,7 +393,9 @@ export default function SellPage() {
     setPublishing(true);
     setFormError(null);
     try {
-      const listing = await publishListing(toPublishInput(values, priceText, gallery.ready.map((photo) => photo.url)), draftId);
+      const input = toPublishInput(values, priceText, gallery.ready.map((photo) => photo.url));
+      const withRetail = eligibleRetailOffer(input.mode, input.price, comparison?.offer);
+      const listing = await publishListing({ ...input, retailComparisonToken: withRetail ? comparison?.token : undefined }, draftId);
       setPublishedListing(listing);
       setPublishing(false);
       requestAnimationFrame(() => document.getElementById('sell-success')?.focus());
@@ -571,7 +587,7 @@ export default function SellPage() {
             </fieldset>
           )}
         </fieldset>
-        {cover && <ListingPreview values={values} priceText={priceText} gallery={gallery}
+        {cover && <ListingPreview values={values} priceText={priceText} gallery={gallery} retailOffer={comparison?.offer}
           sellerName={getPublicProfile(user.id).name} drop={drops.find((drop) => drop.id === values.dropId)} />}
         {phase === 'editing' && (
           <SellStep step={5} total={TOTAL_STEPS} title="Review and publish" {...stepControls(5, 'Check the listing before publishing')}>

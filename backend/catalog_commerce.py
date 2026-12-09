@@ -10,6 +10,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 from sqlalchemy import text
 
 from commerce import fail
+from retail_comparisons import has_retail_comparisons
 
 PHOTO_BUCKET = "listing-photos"
 
@@ -28,13 +29,22 @@ async def listing_select(session):
     if await has_photo_batches(session):
         photo_columns = "p.id AS photo_batch, p.photo_count"
         photo_join = "LEFT JOIN commerce.photo_batches AS p ON p.listing_id = l.id"
+    retail_column = "NULL"
+    retail_join = ""
+    if await has_retail_comparisons(session):
+        retail_column = """CASE WHEN r.listing_id IS NOT NULL THEN jsonb_build_object(
+            'amount_cents', r.amount_cents, 'source_label', r.source_label,
+            'source_url', r.source_url, 'checked_on', r.checked_on) END"""
+        retail_join = """LEFT JOIN commerce.retail_comparisons AS r ON r.listing_id = c.id
+            AND r.published_item = jsonb_build_array(l.title, l.category, l.description)"""
     return f"""
-        SELECT l.*, {photo_columns}, c.classification, c.sale_mode,
+        SELECT l.*, {photo_columns}, {retail_column} AS retail_comparison, c.classification, c.sale_mode,
                c.price_cents, a.deadline AS auction_deadline
         FROM public."Listings" AS l
         {photo_join}
         LEFT JOIN commerce.listings AS c ON c.id = l.commerce_listing_id
         LEFT JOIN commerce.auctions AS a ON a.listing_id = c.id
+        {retail_join}
     """
 
 
@@ -70,6 +80,7 @@ class ListingCreate(BaseModel):
     pickup_start: AwareDatetime
     pickup_end: AwareDatetime
     auction_deadline: AwareDatetime | None = None
+    retail_comparison_token: str | None = Field(default=None, max_length=4096)
     auction_duration_seconds: int | None = Field(
         default=None, strict=True, ge=1, le=(31 * 24 * 60 - 1) * 60
     )

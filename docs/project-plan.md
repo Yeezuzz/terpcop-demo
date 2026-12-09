@@ -4,6 +4,10 @@ Updated December 8, 2026. Start here for planning and coding in `terpcop-demo`.
 This is a condensed handoff, not a transcript or proof of hosted deployment.
 Keep current decisions here so future work needs only the relevant source files.
 
+## Sourced retail comparisons
+
+Fixed-price cards, details, and the Sell preview can show the lowest verified new offer when it exceeds the asking price. The source and checked date appear on details. The editor keeps the price suggestion separate from the published comparison. The [photo-to-listing guide](photo-to-listing.md#what-the-estimate-means) documents the receipt binding and the migration required for publishing sourced comparisons.
+
 ## Public auction expiry and laptop camera
 
 The public catalog uses PostgreSQL time to hide expired auctions. Open browse, search, category, and featured views also drop them at the deadline. Direct listing links and Buying and Selling History still expose the record, and finalization confirms the winner and pickup. Sell offers video-only webcam capture beside **Add photos**. An accepted JPEG follows the normal gallery, draft, and publish flow. See the [hosted demo guide](hosted-demo.md#rehearse-auction-expiry-and-webcam-capture) for both demo checks and the offline photo.
