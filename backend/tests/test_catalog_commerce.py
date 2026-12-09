@@ -178,6 +178,60 @@ def test_publish_identity_lookup_and_frozen_terms(catalog):
         )
 
 
+def test_expiry_filters_public_catalog_without_changing_listing_status(catalog):
+    client, admin, seller, _, _, (seller_id, _) = catalog
+    body = draft()
+    prefix = body["title"]
+    body.pop("auction_deadline")
+    listings = []
+    for mode, classification, price in (
+        ("auction", "paid", "10.00"),
+        ("fixed", "paid", "10.00"),
+        ("claim", "giveaway", "0.00"),
+    ):
+        response = client.post(
+            "/listings",
+            json={
+                **body,
+                "title": f"{prefix} {mode}",
+                "sale_mode": mode,
+                "classification": classification,
+                "asking_price": price,
+                **({"auction_duration_seconds": 60} if mode == "auction" else {}),
+            },
+            headers=headers(seller),
+        )
+        assert response.status_code == 201, response.text
+        listings.append(response.json())
+    auction, fixed, claim = listings
+
+    def public_ids(**params):
+        response = client.get("/listings", params=params)
+        assert response.status_code == 200, response.text
+        return {listing["id"] for listing in response.json()}
+
+    assert public_ids(q=prefix) == {auction["id"], fixed["id"], claim["id"]}
+    with admin.begin() as connection:
+        require_disposable(connection)
+        connection.execute(
+            text(
+                "UPDATE commerce.auctions SET deadline=clock_timestamp() WHERE listing_id=:id"
+            ),
+            {"id": UUID(auction["commerce_listing_id"])},
+        )
+
+    assert public_ids(q=prefix) == {fixed["id"], claim["id"]}
+    assert {fixed["id"], claim["id"]} <= public_ids(
+        category=body["category"], status="Available"
+    )
+    assert auction["id"] not in public_ids(
+        category=body["category"], status="Available"
+    )
+    details = client.get(f"/listings/{auction['id']}").json()
+    assert details["status"] == "Available"
+    assert details in client.get(f"/users/{seller_id}/listings").json()
+
+
 def test_publish_rolls_back_if_auction_insert_fails(catalog):
     client, admin, seller, _, _, (seller_id, _) = catalog
     body = draft()

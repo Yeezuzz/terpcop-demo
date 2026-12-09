@@ -320,7 +320,8 @@ async def list_listings(
     status: str | None = None,
     seller_id: int | None = None,
 ):
-    filters = []
+    # Expiry changes discovery only. Details and history use separate queries.
+    filters = ["(a.deadline IS NULL OR a.deadline > statement_timestamp())"]
     params = {}
     for field, value in (
         ("category", category),
@@ -335,7 +336,7 @@ async def list_listings(
     if q:
         filters.append("(l.title ILIKE :q OR l.description ILIKE :q)")
         params["q"] = f"%{q}%"
-    where_clause = f"WHERE {' AND '.join(filters)}" if filters else ""
+    where_clause = f"WHERE {' AND '.join(filters)}"
     try:
         result = await session.execute(
             text(

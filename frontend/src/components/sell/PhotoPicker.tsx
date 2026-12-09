@@ -1,5 +1,6 @@
 import { useRef, type ChangeEvent } from 'react';
 import SellerShelf from './SellerShelf';
+import WebcamCapture from './WebcamCapture';
 import { PHOTO_LIMIT, type useListingPhotos } from './useListingPhotos';
 import { describedBy, errorId, fieldId } from './sellForm';
 
@@ -61,12 +62,13 @@ export default function PhotoPicker({ gallery, error, disabled, onAdd }: PhotoPi
         ))}
         <div className="sell-photo-actions">
           <input id={fieldId('photos')} type="file" accept="image/*" multiple
-            className="sell-photo__input visually-hidden"
+            className="sell-photo__input visually-hidden" disabled={disabled}
             aria-invalid={!!message} aria-describedby={describedBy('photo-hint', message && errorId('photos'))}
             onChange={addSelection} />
           <label htmlFor={fieldId('photos')} className="sell-add-photo">
             <span aria-hidden="true">+</span>Add photos
           </label>
+          <WebcamCapture disabled={disabled || photos.length >= PHOTO_LIMIT} onPhoto={(file) => onAdd([file])} />
         </div>
       </div>
       <p className="field-hint" id="photo-hint">The first photo is your cover. Add or drop up to 10 images.</p>

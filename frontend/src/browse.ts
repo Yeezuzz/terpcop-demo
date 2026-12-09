@@ -7,18 +7,20 @@ function amount({ listing, auction }: ListingSummary) {
   return auction?.currentHighBid ?? listing.price ?? 0;
 }
 
+export function isPublicListing({ listing, auction }: ListingSummary, now: number): boolean {
+  return listing.status === 'active' && (!auction || (!auction.closed && Date.parse(auction.deadline) > now));
+}
+
 export function browseListings(rows: ListingSummary[], category: CategoryGroup | null, sort: string, now: number) {
-  // Keep ended listings reachable for participants who still need to finalize.
-  const items = rows.filter(({ listing }) => listing.status === 'active'
-    && (!category || matchesCategory(listing, category)));
+  const items = rows.filter((item) => isPublicListing(item, now)
+    && (!category || matchesCategory(item.listing, category)));
   if (sort === 'low' || sort === 'high') {
     items.sort((a, b) => (amount(a) - amount(b)) * (sort === 'low' ? 1 : -1));
   }
   let nextChange = Infinity;
   const ending = items.flatMap((item) => {
-    if (!item.auction || item.auction.closed) return [];
+    if (!item.auction) return [];
     const end = Date.parse(item.auction.deadline);
-    if (!Number.isFinite(end) || end <= now) return [];
     const soon = end - now <= HOUR;
     nextChange = Math.min(nextChange, soon ? end : end - HOUR);
     return soon ? [{ item, end }] : [];

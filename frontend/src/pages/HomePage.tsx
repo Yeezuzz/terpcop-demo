@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { listListings } from '../api/client';
 import Button from '../components/Button';
@@ -6,8 +6,8 @@ import EmptyState from '../components/EmptyState';
 import ListingCard from '../components/ListingCard';
 import { useResource } from '../components/storefront/useResource';
 import { CATEGORY_GROUP_LIST, categoryLabel, categorySearch, groupForSlug } from '../categories';
-import { browseListings } from '../browse';
 import type { ListingSummary } from '../types';
+import { useBrowseListings } from '../hooks/useBrowseListings';
 import { useBrowsePosition } from '../hooks/useBrowsePosition';
 import './home.css';
 
@@ -60,23 +60,9 @@ export default function HomePage() {
   const sort = params.get('sort') ?? '';
   const listings = useResource(query, () => listListings({ q: query }));
   const feed = useBrowsePosition(listings.status === 'loading');
-  const [now, setNow] = useState(Date.now);
-  const { items, ending, nextChange } = browseListings(
-    listings.status === 'ready' ? listings.data : [], selected, sort, now,
+  const { items, ending } = useBrowseListings(
+    listings.status === 'ready' ? listings.data : [], selected, sort,
   );
-  // Individual countdowns tick locally. Only regroup when an auction enters
-  // the last hour or expires, including on return from a background tab.
-  useEffect(() => {
-    const refresh = () => setNow(Date.now());
-    const timer = Number.isFinite(nextChange)
-      ? window.setTimeout(refresh, Math.min(Math.max(0, nextChange - Date.now()), 2147483647))
-      : undefined;
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', refresh);
-    };
-  }, [nextChange]);
 
   return (
     <div className="home" ref={feed}>

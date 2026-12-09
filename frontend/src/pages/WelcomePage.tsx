@@ -4,6 +4,7 @@ import { listListings } from '../api/client';
 import { buttonClassName } from '../components/buttonStyles';
 import ListingCard from '../components/ListingCard';
 import { useResource } from '../components/storefront/useResource';
+import { useBrowseListings } from '../hooks/useBrowseListings';
 import { PICKUP_SPOTS } from '../types';
 import './welcome.css';
 
@@ -59,9 +60,8 @@ function StepIcon({ children }: { children: ReactNode }) {
 }
 
 function FeaturedListings() {
-  const featured = useResource(`welcome-featured-${FEATURED_COUNT}`, () =>
-    listListings({ limit: FEATURED_COUNT }),
-  );
+  const featured = useResource('welcome-featured', listListings);
+  const { items } = useBrowseListings(featured.status === 'ready' ? featured.data : []);
 
   if (featured.status === 'error') {
     return (
@@ -83,7 +83,7 @@ function FeaturedListings() {
     );
   }
 
-  if (featured.data.length === 0) {
+  if (items.length === 0) {
     return (
       <p className="welcome-featured__note">
         Nothing is listed yet. <Link to="/sell">Be the first to sell an item.</Link>
@@ -93,7 +93,7 @@ function FeaturedListings() {
 
   return (
     <ul className="welcome-featured__grid">
-      {featured.data.map((summary) => (
+      {items.slice(0, FEATURED_COUNT).map((summary) => (
         <li key={summary.listing.id}>
           <ListingCard summary={summary} />
         </li>

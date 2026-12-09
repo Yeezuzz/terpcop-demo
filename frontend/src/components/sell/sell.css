@@ -159,6 +159,8 @@
   top: 58.5%;
   transform: translate(-50%, -50%);
   width: max-content;
+  display: flex;
+  gap: 6px;
 }
 .sell-photo-stage .sell-add-photo {
   display: inline-flex;
@@ -338,6 +340,25 @@
 
 .sell-add-photo { border-style: dashed; text-align: center; font-size: var(--font-size-xs); }
 .sell-add-photo span { font-size: var(--font-size-xl); line-height: 1; }
+.sell-photo-stage .sell-camera-button, .sell-camera-button {
+  background: var(--color-surface);
+  border-style: solid;
+  color: var(--color-text);
+}
+.sell-camera-button:disabled { cursor: default; opacity: .55; }
+.sell-camera {
+  width: min(36rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.sell-camera::backdrop { background: rgb(0 0 0 / 50%); }
+.sell-camera h2 { margin-bottom: var(--space-4); }
+.sell-camera video, .sell-camera img { width: 100%; max-height: 55dvh; object-fit: contain; }
+.sell-camera__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
 .sell-photo__input:focus-visible + label { box-shadow: var(--focus-ring); }
 .sell-thumb__select[aria-pressed='true'] {
   outline: 2px solid var(--color-primary);
