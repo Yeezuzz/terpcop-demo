@@ -1,7 +1,12 @@
 """Postgres-only commerce rules. Jason's catalog writes the listing contract."""
 
+import base64
+import hashlib
 import json
 import os
+import time
+from functools import lru_cache
+from threading import Lock
 from uuid import UUID
 
 import httpx
@@ -9,7 +14,7 @@ from fastapi import HTTPException
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
-from database import get_database_url
+from database import get_database_url, ping_after_idle, pool_options
 
 
 def engine():
@@ -20,31 +25,97 @@ def engine():
         and "sslmode" not in url.query
     ):
         url = url.update_query_dict({"sslmode": "require"})
-    return create_engine(url, pool_pre_ping=True, hide_parameters=True)
+    # prepare_threshold=None turns off server-side prepared statements, which
+    # Supabase's transaction pooler cannot carry between transactions.
+    return ping_after_idle(
+        create_engine(
+            url,
+            connect_args={"prepare_threshold": None},
+            hide_parameters=True,
+            **pool_options(),
+        )
+    )
 
 
 def fail(code, message, **extra):
     raise HTTPException(code, {"message": message, **extra})
 
 
+AUTH_CACHE_SECONDS = 30
+AUTH_CACHE_LIMIT = 1024
+_auth_cache = {}
+_auth_lock = Lock()
+
+
+@lru_cache
+def auth_client():
+    """One keep-alive client, so each check skips a fresh TLS handshake."""
+    return httpx.Client(timeout=5)
+
+
+def token_expiry(token):
+    """Read the JWT's exp claim. Only used to stop caching sooner, never to trust it."""
+    try:
+        payload = token.removeprefix("Bearer ").split(".")[1]
+        claims = json.loads(
+            base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
+        )
+        return float(claims["exp"])
+    except (IndexError, KeyError, TypeError, ValueError):
+        return 0.0
+
+
+def cached_user(key, now):
+    with _auth_lock:
+        entry = _auth_cache.get(key)
+        if entry and entry[1] > now:
+            return entry[0]
+        _auth_cache.pop(key, None)
+    return None
+
+
+def remember_user(key, user, token, now):
+    # A confirmed session is reused for at most AUTH_CACHE_SECONDS and never
+    # past the token's own expiry, so a sign-out takes effect within 30 seconds.
+    until = min(now + AUTH_CACHE_SECONDS, token_expiry(token) - (time.time() - now))
+    if until <= now:
+        return
+    with _auth_lock:
+        if len(_auth_cache) >= AUTH_CACHE_LIMIT:
+            for stale in [k for k, (_, end) in _auth_cache.items() if end <= now]:
+                del _auth_cache[stale]
+            if len(_auth_cache) >= AUTH_CACHE_LIMIT:
+                _auth_cache.clear()
+        _auth_cache[key] = (user, until)
+
+
 def authenticate(token):
     """Use Supabase's existing Auth authority; never trust a client user ID."""
     if not token or not token.startswith("Bearer "):
         fail(401, "Bearer token required")
+    key = hashlib.sha256(token.encode()).hexdigest()
+    now = time.monotonic()
+    user = cached_user(key, now)
+    if user:
+        return user
     try:
-        key = os.getenv("SUPABASE_PUBLISHABLE_KEY") or os.environ["SUPABASE_ANON_KEY"]
-        response = httpx.get(
+        key_header = (
+            os.getenv("SUPABASE_PUBLISHABLE_KEY") or os.environ["SUPABASE_ANON_KEY"]
+        )
+        response = auth_client().get(
             os.environ["SUPABASE_URL"].rstrip("/") + "/auth/v1/user",
-            headers={"Authorization": token, "apikey": key},
+            headers={"Authorization": token, "apikey": key_header},
             timeout=5,
         )
         if response.status_code in (400, 401, 403):
             fail(401, "Invalid or expired session")
         if response.status_code != 200:
             fail(503, "Supabase Auth unavailable or not configured")
-        return UUID(response.json()["id"])
+        user = UUID(response.json()["id"])
     except (httpx.HTTPError, KeyError, ValueError):
         fail(503, "Supabase Auth unavailable or not configured")
+    remember_user(key, user, token, now)
+    return user
 
 
 class Commerce:
